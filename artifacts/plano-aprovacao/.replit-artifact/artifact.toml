@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Plano Aprovação"
+version = "1.0.0"
+id = "artifacts/plano-aprovacao"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23148
+
+[services.development]
+run = "pnpm --filter @workspace/plano-aprovacao run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/plano-aprovacao", "run", "build" ]
+publicDir = "artifacts/plano-aprovacao/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23148"
+BASE_PATH = "/"

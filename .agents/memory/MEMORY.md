@@ -1,0 +1,4 @@
+- [Clerk Express auth pattern](clerk-express-auth.md) — use `getAuth(req)` not `req.auth`; `req.auth` is deprecated and untyped in newer versions
+- [Express route params typing](express-params-typing.md) — `req.params["id"]` is `string | string[]` in TS; always cast before `parseInt()`
+- [Orval ID types](orval-id-types.md) — generated hooks use `number` IDs; always parse string route params before passing to hooks
+- [Essay correction field](essay-correction-jsonb.md) — `correction` is a JSONB field not reflected in the generated Essay TS type; access via `(essay as any).correction`

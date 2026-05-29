@@ -1,22 +1,30 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Plano Aprovação API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: users
+  - name: rooms
+  - name: questions
+  - name: simulations
+  - name: essays
+  - name: progress
+  - name: daily
+  - name: achievements
+  - name: dashboard
+  - name: admin
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +32,1064 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "404":
+          description: Not found
+    put:
+      operationId: updateMe
+      tags: [users]
+      summary: Update profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserProfileUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /users/me/level:
+    post:
+      operationId: setLevel
+      tags: [users]
+      summary: Set certification level
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LevelSelection"
+      responses:
+        "200":
+          description: Level set
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /rooms:
+    get:
+      operationId: listRooms
+      tags: [rooms]
+      summary: List rooms for a level
+      parameters:
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum: [EF, EM]
+      responses:
+        "200":
+          description: List of rooms
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Room"
+
+  /rooms/{id}:
+    get:
+      operationId: getRoom
+      tags: [rooms]
+      summary: Get room details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Room details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomDetail"
+
+  /rooms/{id}/content:
+    get:
+      operationId: getRoomContent
+      tags: [rooms]
+      summary: Get study content for a room
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Content list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StudyContent"
+
+  /rooms/{id}/questions:
+    get:
+      operationId: getRoomQuestions
+      tags: [questions]
+      summary: Get practice questions for a room
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Questions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Question"
+
+  /questions/{id}/answer:
+    post:
+      operationId: answerQuestion
+      tags: [questions]
+      summary: Submit answer to a question
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerInput"
+      responses:
+        "200":
+          description: Answer result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnswerResult"
+
+  /simulations:
+    get:
+      operationId: listSimulations
+      tags: [simulations]
+      summary: List user simulations
+      responses:
+        "200":
+          description: Simulations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Simulation"
+    post:
+      operationId: createSimulation
+      tags: [simulations]
+      summary: Start a new simulation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimulationInput"
+      responses:
+        "201":
+          description: Created simulation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationDetail"
+
+  /simulations/{id}:
+    get:
+      operationId: getSimulation
+      tags: [simulations]
+      summary: Get simulation details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Simulation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationDetail"
+
+  /simulations/{id}/submit:
+    post:
+      operationId: submitSimulation
+      tags: [simulations]
+      summary: Submit simulation answers
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimulationAnswers"
+      responses:
+        "200":
+          description: Results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationResult"
+
+  /essays:
+    get:
+      operationId: listEssays
+      tags: [essays]
+      summary: List user essays
+      responses:
+        "200":
+          description: Essays
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Essay"
+    post:
+      operationId: createEssay
+      tags: [essays]
+      summary: Submit an essay
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EssayInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Essay"
+
+  /essays/{id}:
+    get:
+      operationId: getEssay
+      tags: [essays]
+      summary: Get essay details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Essay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Essay"
+
+  /essays/{id}/correct:
+    post:
+      operationId: correctEssay
+      tags: [essays]
+      summary: AI-correct an essay
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Correction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EssayCorrection"
+
+  /essay-themes:
+    get:
+      operationId: listEssayThemes
+      tags: [essays]
+      summary: List essay themes
+      responses:
+        "200":
+          description: Themes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EssayTheme"
+
+  /progress:
+    get:
+      operationId: getProgress
+      tags: [progress]
+      summary: Get overall progress
+      responses:
+        "200":
+          description: Progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgressSummary"
+
+  /progress/rooms:
+    get:
+      operationId: getProgressByRoom
+      tags: [progress]
+      summary: Get per-room progress
+      responses:
+        "200":
+          description: Room progress list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoomProgress"
+
+  /progress/weekly:
+    get:
+      operationId: getWeeklyProgress
+      tags: [progress]
+      summary: Get weekly activity
+      responses:
+        "200":
+          description: Weekly data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WeeklyActivity"
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get dashboard summary
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/approval-map:
+    get:
+      operationId: getApprovalMap
+      tags: [dashboard]
+      summary: Get approval map
+      responses:
+        "200":
+          description: Approval map
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApprovalMapItem"
+
+  /daily-challenge:
+    get:
+      operationId: getDailyChallenge
+      tags: [daily]
+      summary: Get today's daily challenge
+      responses:
+        "200":
+          description: Challenge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyChallenge"
+
+  /daily-challenge/answer:
+    post:
+      operationId: answerDailyChallenge
+      tags: [daily]
+      summary: Submit daily challenge answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DailyChallengeAnswer"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnswerResult"
+
+  /achievements:
+    get:
+      operationId: listAchievements
+      tags: [achievements]
+      summary: List user achievements
+      responses:
+        "200":
+          description: Achievements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Achievement"
+
+  /admin/stats:
+    get:
+      operationId: getAdminStats
+      tags: [admin]
+      summary: Platform-wide stats
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
+  /admin/students:
+    get:
+      operationId: listStudents
+      tags: [admin]
+      summary: List all students
+      parameters:
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum: [EF, EM]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Students
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentsPage"
+
+  /admin/questions:
+    post:
+      operationId: adminCreateQuestion
+      tags: [admin]
+      summary: Add question (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminQuestionInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+
+  /admin/essay-themes:
+    post:
+      operationId: adminCreateEssayTheme
+      tags: [admin]
+      summary: Add essay theme (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EssayThemeInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EssayTheme"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    UserProfile:
+      type: object
+      required: [id, clerkId, name, email, points, isAdmin, createdAt]
+      properties:
+        id:
+          type: integer
+        clerkId:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        avatarUrl:
+          type: ["string", "null"]
+        level:
+          type: ["string", "null"]
+        points:
+          type: integer
+        isAdmin:
+          type: boolean
+        createdAt:
+          type: string
+
+    UserProfileUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        avatarUrl:
+          type: string
+
+    LevelSelection:
+      type: object
+      required: [level]
+      properties:
+        level:
+          type: string
+          enum: [EF, EM]
+
+    Room:
+      type: object
+      required: [id, name, subject, level, description, color, icon, topicCount]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        subject:
+          type: string
+        level:
+          type: string
+        description:
+          type: string
+        color:
+          type: string
+        icon:
+          type: string
+        topicCount:
+          type: integer
+        progress:
+          type: ["number", "null"]
+
+    RoomDetail:
+      type: object
+      required: [id, name, subject, level, description, color, icon, topics]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        subject:
+          type: string
+        level:
+          type: string
+        description:
+          type: string
+        color:
+          type: string
+        icon:
+          type: string
+        topics:
+          type: array
+          items:
+            type: string
+        progress:
+          type: ["number", "null"]
+
+    StudyContent:
+      type: object
+      required: [id, roomId, topic, title, body]
+      properties:
+        id:
+          type: integer
+        roomId:
+          type: integer
+        topic:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        createdAt:
+          type: string
+
+    Question:
+      type: object
+      required: [id, roomId, topic, statement, alternatives]
+      properties:
+        id:
+          type: integer
+        roomId:
+          type: integer
+        topic:
+          type: string
+        statement:
+          type: string
+        alternatives:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alternative"
+        explanation:
+          type: ["string", "null"]
+
+    Alternative:
+      type: object
+      required: [key, text]
+      properties:
+        key:
+          type: string
+        text:
+          type: string
+
+    AnswerInput:
+      type: object
+      required: [selectedKey]
+      properties:
+        selectedKey:
+          type: string
+
+    AnswerResult:
+      type: object
+      required: [correct, correctKey, explanation]
+      properties:
+        correct:
+          type: boolean
+        correctKey:
+          type: string
+        explanation:
+          type: string
+        pointsEarned:
+          type: integer
+
+    SimulationInput:
+      type: object
+      required: [level]
+      properties:
+        level:
+          type: string
+          enum: [EF, EM]
+        roomIds:
+          type: array
+          items:
+            type: integer
+        questionCount:
+          type: integer
+
+    Simulation:
+      type: object
+      required: [id, level, status, totalQuestions, createdAt]
+      properties:
+        id:
+          type: integer
+        level:
+          type: string
+        status:
+          type: string
+        score:
+          type: ["number", "null"]
+        correctCount:
+          type: ["integer", "null"]
+        totalQuestions:
+          type: integer
+        createdAt:
+          type: string
+
+    SimulationDetail:
+      type: object
+      required: [id, level, status, totalQuestions, questions]
+      properties:
+        id:
+          type: integer
+        level:
+          type: string
+        status:
+          type: string
+        score:
+          type: ["number", "null"]
+        correctCount:
+          type: ["integer", "null"]
+        totalQuestions:
+          type: integer
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Question"
+        createdAt:
+          type: string
+
+    SimulationAnswers:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/SimulationAnswerItem"
+
+    SimulationAnswerItem:
+      type: object
+      required: [questionId, selectedKey]
+      properties:
+        questionId:
+          type: integer
+        selectedKey:
+          type: string
+
+    SimulationResult:
+      type: object
+      required: [score, correctCount, totalQuestions, details]
+      properties:
+        score:
+          type: number
+        correctCount:
+          type: integer
+        totalQuestions:
+          type: integer
+        level:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: "#/components/schemas/SimulationAnswerDetail"
+
+    SimulationAnswerDetail:
+      type: object
+      required: [questionId, correct, correctKey, selectedKey]
+      properties:
+        questionId:
+          type: integer
+        correct:
+          type: boolean
+        correctKey:
+          type: string
+        selectedKey:
+          type: string
+        explanation:
+          type: ["string", "null"]
+
+    EssayInput:
+      type: object
+      required: [themeId, text]
+      properties:
+        themeId:
+          type: integer
+        text:
+          type: string
+
+    Essay:
+      type: object
+      required: [id, themeId, theme, text, wordCount, status, createdAt]
+      properties:
+        id:
+          type: integer
+        themeId:
+          type: integer
+        theme:
+          type: string
+        text:
+          type: string
+        wordCount:
+          type: integer
+        status:
+          type: string
+        score:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+
+    EssayCorrection:
+      type: object
+      required: [score, spelling, grammar, argumentation, errors, positives, improved]
+      properties:
+        score:
+          type: number
+        spelling:
+          type: number
+        grammar:
+          type: number
+        argumentation:
+          type: number
+        errors:
+          type: array
+          items:
+            type: string
+        positives:
+          type: array
+          items:
+            type: string
+        improved:
+          type: string
+
+    EssayTheme:
+      type: object
+      required: [id, title, description, level]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        level:
+          type: string
+
+    EssayThemeInput:
+      type: object
+      required: [title, description, level]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        level:
+          type: string
+
+    ProgressSummary:
+      type: object
+      required: [hoursStudied, questionsAnswered, correctRate, simulationsCompleted, totalPoints]
+      properties:
+        hoursStudied:
+          type: number
+        questionsAnswered:
+          type: integer
+        correctRate:
+          type: number
+        simulationsCompleted:
+          type: integer
+        totalPoints:
+          type: integer
+        pointsToApproval:
+          type: integer
+
+    RoomProgress:
+      type: object
+      required: [roomId, roomName, subject, questionsAnswered, correctRate, hoursStudied, status]
+      properties:
+        roomId:
+          type: integer
+        roomName:
+          type: string
+        subject:
+          type: string
+        questionsAnswered:
+          type: integer
+        correctRate:
+          type: number
+        hoursStudied:
+          type: number
+        status:
+          type: string
+
+    WeeklyActivity:
+      type: object
+      required: [date, questionsAnswered, minutesStudied, pointsEarned]
+      properties:
+        date:
+          type: string
+        questionsAnswered:
+          type: integer
+        minutesStudied:
+          type: integer
+        pointsEarned:
+          type: integer
+
+    DashboardStats:
+      type: object
+      required: [hoursStudied, questionsAnswered, correctRate, simulationsCompleted, currentStreak, totalPoints, motivationalPhrase]
+      properties:
+        hoursStudied:
+          type: number
+        questionsAnswered:
+          type: integer
+        correctRate:
+          type: number
+        simulationsCompleted:
+          type: integer
+        currentStreak:
+          type: integer
+        totalPoints:
+          type: integer
+        pointsToApproval:
+          type: integer
+        motivationalPhrase:
+          type: string
+
+    ApprovalMapItem:
+      type: object
+      required: [subject, roomId, status, correctRate]
+      properties:
+        subject:
+          type: string
+        roomId:
+          type: integer
+        status:
+          type: string
+        correctRate:
+          type: number
+
+    DailyChallenge:
+      type: object
+      required: [id, date, newsHeadline, newsBody, question, miniChallenge, motivationalPhrase, completed, pointsReward]
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+        newsHeadline:
+          type: string
+        newsBody:
+          type: string
+        question:
+          $ref: "#/components/schemas/Question"
+        miniChallenge:
+          type: string
+        motivationalPhrase:
+          type: string
+        completed:
+          type: boolean
+        pointsReward:
+          type: integer
+
+    DailyChallengeAnswer:
+      type: object
+      required: [selectedKey]
+      properties:
+        selectedKey:
+          type: string
+
+    Achievement:
+      type: object
+      required: [id, title, description, icon, unlocked]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        icon:
+          type: string
+        unlocked:
+          type: boolean
+        unlockedAt:
+          type: ["string", "null"]
+
+    AdminStats:
+      type: object
+      required: [totalStudents, totalQuestions, totalSimulations, totalEssays, avgCorrectRate]
+      properties:
+        totalStudents:
+          type: integer
+        totalQuestions:
+          type: integer
+        totalSimulations:
+          type: integer
+        totalEssays:
+          type: integer
+        avgCorrectRate:
+          type: number
+        efStudents:
+          type: integer
+        emStudents:
+          type: integer
+
+    StudentSummary:
+      type: object
+      required: [id, name, email, questionsAnswered, correctRate, simulationsCompleted, totalPoints]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        avatarUrl:
+          type: ["string", "null"]
+        level:
+          type: ["string", "null"]
+        questionsAnswered:
+          type: integer
+        correctRate:
+          type: number
+        simulationsCompleted:
+          type: integer
+        totalPoints:
+          type: integer
+
+    StudentsPage:
+      type: object
+      required: [students, total]
+      properties:
+        students:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudentSummary"
+        total:
+          type: integer
+
+    AdminQuestionInput:
+      type: object
+      required: [roomId, topic, statement, alternatives, correctKey, explanation]
+      properties:
+        roomId:
+          type: integer
+        topic:
+          type: string
+        statement:
+          type: string
+        alternatives:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alternative"
+        correctKey:
+          type: string
+        explanation:
+          type: string

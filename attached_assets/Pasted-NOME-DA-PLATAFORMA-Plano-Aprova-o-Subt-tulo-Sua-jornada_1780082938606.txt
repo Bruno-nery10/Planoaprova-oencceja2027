@@ -1,0 +1,331 @@
+NOME DA PLATAFORMA
+
+Plano Aprovação
+
+Subtítulo:
+Sua jornada completa para conquistar o certificado do Ensino Fundamental ou Ensino Médio através do Encceja.
+
+OBJETIVO
+
+Criar uma plataforma web moderna, responsiva e extremamente intuitiva que acompanhe o aluno desde o início dos estudos até a aprovação.
+
+A plataforma deve ser organizada por nível de certificação:
+
+1. Ensino Fundamental
+2. Ensino Médio
+
+O aluno escolhe seu objetivo logo após o login.
+
+LOGIN E CADASTRO
+
+Implementar:
+
+* Login com Google OAuth
+* Cadastro automático
+* Foto do perfil
+* Nome
+* E-mail
+* Persistência de sessão
+
+Ao entrar pela primeira vez:
+
+Perguntar:
+
+"Qual certificado você deseja conquistar?"
+
+Opções:
+
+* Ensino Fundamental
+* Ensino Médio
+
+A escolha definirá toda a estrutura da plataforma.
+
+DASHBOARD PRINCIPAL
+
+Exibir:
+
+* Nome do aluno
+* Foto
+* Frase motivacional diária
+* Progresso geral
+* Horas estudadas
+* Questões respondidas
+* Taxa de acertos
+* Simulados realizados
+* Evolução semanal
+* Evolução mensal
+
+Criar gráficos modernos.
+
+Exibir:
+
+"Faltam X pontos para atingir a nota de aprovação."
+
+TRILHAS DE ESTUDO
+
+O sistema deve funcionar por salas.
+
+ENSINO FUNDAMENTAL
+
+Sala 1
+Matemática
+
+Conteúdos:
+
+* Operações básicas
+* Frações
+* Porcentagem
+* Razão e proporção
+* Geometria
+* Estatística
+* Gráficos
+* Tabelas
+
+Sala 2
+Ciências Naturais
+
+Conteúdos:
+
+* Saúde
+* Corpo humano
+* Meio ambiente
+* Sustentabilidade
+* Tecnologia
+* Ciência no cotidiano
+
+Sala 3
+História e Geografia
+
+Conteúdos:
+
+* Cidadania
+* Sociedade
+* Território
+* Cultura
+* História do Brasil
+* Geografia do Brasil
+
+Sala 4
+Linguagens
+
+Conteúdos:
+
+* Interpretação de texto
+* Comunicação
+* Artes
+* Gêneros textuais
+* Leitura crítica
+
+ENSINO MÉDIO
+
+Sala 1
+Matemática e suas Tecnologias
+
+Conteúdos:
+
+* Álgebra
+* Porcentagem
+* Juros
+* Estatística
+* Probabilidade
+* Geometria
+* Funções
+* Gráficos
+
+Sala 2
+Linguagens, Códigos e suas Tecnologias
+
+Conteúdos:
+
+* Interpretação textual
+* Argumentação
+* Comunicação
+* Linguagem verbal e não verbal
+* Mídias
+
+Sala 3
+Ciências Humanas e suas Tecnologias
+
+Conteúdos:
+
+* História
+* Geografia
+* Filosofia
+* Sociologia
+* Cidadania
+* Democracia
+* Globalização
+* Mundo do trabalho
+
+Sala 4
+Ciências da Natureza e suas Tecnologias
+
+Conteúdos:
+
+* Biologia
+* Física
+* Química
+* Meio ambiente
+* Saúde
+* Tecnologia
+* Sustentabilidade
+
+SALA DE REDAÇÃO
+
+Disponível para ambos os níveis.
+
+Funcionalidades:
+
+* Editor de texto
+* Contador de palavras
+* Histórico de redações
+* Temas sugeridos
+* Correção por IA
+
+CORREÇÃO DE REDAÇÃO
+
+Ao clicar em:
+
+"Corrigir Redação"
+
+A IA deve:
+
+* Corrigir ortografia
+* Corrigir gramática
+* Avaliar argumentação
+* Mostrar erros
+* Mostrar acertos
+* Gerar nota estimada
+* Reescrever trechos problemáticos
+* Exibir versão melhorada
+
+SISTEMA DE ESTUDO
+
+Cada sala possui:
+
+* Conteúdo
+* Resumos
+* Exercícios
+* Simulados
+
+O aluno deve estudar primeiro e depois responder atividades.
+
+QUESTÕES
+
+Cada questão deve possuir:
+
+* Enunciado
+* Alternativas
+* Correção automática
+* Explicação da resposta correta
+
+Após responder:
+
+Mostrar imediatamente:
+
+* Acertou ou errou
+* Justificativa
+
+SIMULADO INTELIGENTE
+
+Ao concluir uma matéria:
+
+Gerar simulado.
+
+O sistema deve utilizar lógica semelhante ao Encceja.
+
+Pontuação baseada em desempenho.
+
+Ao finalizar:
+
+Mostrar:
+
+* Acertos
+* Erros
+* Aproveitamento
+* Nível atual
+
+Se o desempenho estiver abaixo do esperado:
+
+Gerar automaticamente novas questões com maior foco nos assuntos em que o aluno errou.
+
+O sistema nunca deve repetir exatamente o mesmo conjunto de questões.
+
+RELATÓRIO DE EVOLUÇÃO
+
+Criar página exclusiva.
+
+Mostrar:
+
+* Evolução por matéria
+* Evolução geral
+* Taxa de acertos
+* Horas estudadas
+* Desempenho em simulados
+
+Exibir gráficos interativos.
+
+MAPA DE APROVAÇÃO
+
+Criar uma área chamada:
+
+"Meu Caminho para Aprovação"
+
+Exibir:
+
+Matéria | Situação
+
+Matemática ✅ ou ❌
+Linguagens ✅ ou ❌
+Humanas ✅ ou ❌
+Natureza ✅ ou ❌
+Redação ✅ ou ❌
+
+Mostrar claramente quais áreas precisam melhorar.
+
+DESAFIO DIÁRIO
+
+Todos os dias:
+
+* Uma notícia atual
+* Uma questão estilo Encceja
+* Um mini desafio
+* Uma frase motivacional
+
+O aluno ganha pontos ao participar.
+
+GAMIFICAÇÃO
+
+Sistema de conquistas.
+
+Exemplos:
+
+Primeira questão respondida
+Primeira redação enviada
+Primeiro simulado
+100 questões respondidas
+500 questões respondidas
+Meta semanal concluída
+
+Exibir medalhas.
+
+PAINEL ADMINISTRATIVO
+
+Permitir:
+
+* Adicionar conteúdos
+* Adicionar questões
+* Adicionar simulados
+* Adicionar temas de redação
+* Ver desempenho dos alunos
+* Visualizar estatísticas gerais
+
+RESPONSIVIDADE
+
+Prioridade máxima para celular.
+
+A experiência mobile deve ser perfeita.
+
+OBJETIVO FINAL
+
+Criar uma plataforma premium que faça o aluno sentir que está sendo guiado diariamente até a aprovação no Encceja, acompanhando sua evolução em tempo real e identificando exatamente onde precisa melhorar para conquistar o certificado.
