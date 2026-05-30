@@ -1,0 +1,309 @@
+ATUALIZAÇÃO DA PLATAFORMA EXISTENTE
+
+IMPORTANTE:
+
+NÃO recriar a plataforma.
+
+NÃO alterar a estrutura atual.
+
+NÃO remover funcionalidades existentes.
+
+NÃO modificar o sistema de login, dashboard, simulados, relatórios, gamificação, radar de aprovação, contador regressivo, salas ou qualquer funcionalidade já implementada.
+
+Esta atualização deve apenas adicionar uma nova funcionalidade dentro das salas de estudo já existentes.
+
+────────────────────────────
+
+NOVA FUNCIONALIDADE
+
+PROFESSOR IA PLANO APROVAÇÃO
+
+Objetivo:
+
+Eliminar a necessidade de upload manual de PDFs, apostilas, resumos, materiais de apoio ou videoaulas dentro das salas.
+
+O aprendizado deve acontecer diretamente através de um Professor IA especializado no Encceja.
+
+────────────────────────────
+
+COMO FUNCIONA
+
+Atualmente as salas possuem espaço para conteúdo.
+
+Substituir a necessidade de materiais manuais por uma experiência de estudo guiada por IA.
+
+Ao entrar em qualquer sala, o aluno deve visualizar:
+
+👨‍🏫 Professor IA
+
+Mensagem inicial:
+
+"Olá! Vou te ajudar a estudar exatamente o que precisa para o Encceja."
+
+A IA deve assumir o papel de professor particular.
+
+────────────────────────────
+
+COMPATIBILIDADE
+
+A funcionalidade deve funcionar para:
+
+✅ Ensino Fundamental
+
+✅ Ensino Médio
+
+A IA deve identificar automaticamente:
+
+* Nível do aluno
+* Sala acessada
+* Histórico de desempenho
+* Questões respondidas
+* Simulados realizados
+
+────────────────────────────
+
+SALAS DO ENSINO FUNDAMENTAL
+
+Matemática
+
+Assuntos:
+
+* Geometria
+* Álgebra básica
+* Estatística
+* Proporcionalidade
+* Razão
+* Regra de três
+* Porcentagem
+* Gráficos e tabelas
+
+Ciências Naturais
+
+Assuntos:
+
+* Saúde
+* Corpo humano
+* Alimentação
+* Meio ambiente
+* Sustentabilidade
+* Ciência no cotidiano
+
+História e Geografia
+
+Assuntos:
+
+* Cidadania
+* Sociedade
+* Cultura
+* Território
+* História do Brasil
+* Geografia do Brasil
+
+Linguagens
+
+Assuntos:
+
+* Interpretação textual
+* Comunicação
+* Artes
+* Gêneros textuais
+* Leitura crítica
+
+────────────────────────────
+
+SALAS DO ENSINO MÉDIO
+
+Matemática e suas Tecnologias
+
+Assuntos:
+
+* Porcentagem
+* Juros
+* Estatística
+* Probabilidade
+* Geometria
+* Funções
+* Gráficos
+* Tabelas
+
+Linguagens, Códigos e suas Tecnologias
+
+Assuntos:
+
+* Interpretação textual
+* Argumentação
+* Comunicação
+* Linguagem verbal
+* Linguagem não verbal
+* Mídias
+
+Ciências Humanas e suas Tecnologias
+
+Assuntos:
+
+* História
+* Geografia
+* Filosofia
+* Sociologia
+* Cidadania
+* Democracia
+* Globalização
+* Mundo do trabalho
+
+Ciências da Natureza e suas Tecnologias
+
+Assuntos:
+
+* Biologia
+* Física
+* Química
+* Saúde
+* Sustentabilidade
+* Meio ambiente
+* Tecnologia
+
+────────────────────────────
+
+INTELIGÊNCIA PEDAGÓGICA
+
+A IA não deve ensinar conteúdos de forma aleatória.
+
+Ela deve priorizar:
+
+1. Conteúdos historicamente mais cobrados no Encceja
+
+2. Assuntos recorrentes nas provas anteriores
+
+3. Temas ligados à atualidade
+
+4. Assuntos em que o aluno apresenta mais erros
+
+5. Conteúdos necessários para melhorar a probabilidade de aprovação
+
+────────────────────────────
+
+FORMATO DAS AULAS
+
+As aulas não devem ser longas.
+
+Tempo estimado:
+
+20 a 30 minutos.
+
+Estrutura:
+
+1. Apresentação do tema
+
+2. Explicação simplificada
+
+3. Exemplo prático do cotidiano
+
+4. Questão estilo Encceja
+
+5. Correção comentada
+
+6. Nova questão
+
+7. Resumo final
+
+Toda a experiência deve acontecer dentro da conversa com a IA.
+
+────────────────────────────
+
+CONTEXTUALIZAÇÃO COM ATUALIDADES
+
+Sempre que possível, utilizar:
+
+* Notícias recentes
+* Economia
+* Mercado de trabalho
+* Tecnologia
+* Meio ambiente
+* Saúde pública
+* Educação
+* Temas sociais
+
+Exemplos:
+
+Escala 6x1
+
+Inflação
+
+Inteligência Artificial
+
+Mudanças climáticas
+
+Mercado de trabalho
+
+Fake news
+
+Sustentabilidade
+
+O objetivo é ensinar o conteúdo através de situações reais.
+
+────────────────────────────
+
+MISSÃO DIÁRIA AUTOMÁTICA
+
+Adicionar dentro de cada sala:
+
+📚 Missão de Hoje
+
+A IA deve gerar automaticamente atividades personalizadas.
+
+Exemplo:
+
+Matemática
+
+* Estudar porcentagem
+* Resolver 5 questões
+
+Linguagens
+
+* Interpretar uma notícia
+* Responder 3 perguntas
+
+Humanas
+
+* Analisar um tema atual
+* Resolver 3 questões
+
+Natureza
+
+* Resolver exercícios contextualizados
+
+Tempo total:
+
+20 a 30 minutos.
+
+────────────────────────────
+
+PERSONALIZAÇÃO
+
+A IA deve adaptar o ensino conforme:
+
+* Acertos
+* Erros
+* Evolução
+* Simulados
+* Histórico do aluno
+
+Exemplo:
+
+Se o aluno errar frequentemente questões de porcentagem, a IA deve reforçar esse conteúdo nas próximas sessões.
+
+────────────────────────────
+
+OBJETIVO FINAL
+
+Transformar cada sala em um ambiente de estudo guiado por um Professor IA especializado em Encceja.
+
+O aluno não deve precisar baixar PDFs, apostilas ou assistir longas aulas.
+
+Todo o aprendizado deve acontecer dentro da plataforma através da interação com a IA, mantendo a experiência simples, prática, personalizada e focada exclusivamente na aprovação.
+
+IMPORTANTE:
+
+Esta atualização deve apenas adicionar o módulo Professor IA às salas já existentes.
+
+Todas as funcionalidades atuais da plataforma devem permanecer exatamente como estão.
