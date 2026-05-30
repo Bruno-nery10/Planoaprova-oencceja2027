@@ -293,23 +293,35 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
   }
 });
 
-// POST /api/ai/audio — Text-to-speech (OpenAI TTS)
-router.post("/ai/audio", async (req, res): Promise<void> => {
+// POST /api/ai/messages/:messageId/audio — Text-to-speech (OpenAI TTS)
+router.post("/ai/messages/:messageId/audio", async (req, res): Promise<void> => {
   try {
     const auth = getAuth(req);
     if (!auth.userId) { res.status(401).json({ error: "Não autenticado" }); return; }
 
-    const { text } = req.body as { text: string };
-    if (!text?.trim()) { res.status(400).json({ error: "Texto vazio" }); return; }
+    const messageId = parseInt(req.params["messageId"] as string);
+    if (isNaN(messageId)) { res.status(400).json({ error: "messageId inválido" }); return; }
 
-    // Truncate to OpenAI TTS limit (4096 chars) and strip markdown
-    const clean = text
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, auth.userId)).limit(1);
+    if (!user) { res.status(404).json({ error: "Usuário não encontrado" }); return; }
+
+    // Load message and verify ownership via conversation → userId
+    const [msg] = await db.select().from(messages).where(eq(messages.id, messageId)).limit(1);
+    if (!msg || msg.role !== "assistant") { res.status(404).json({ error: "Mensagem não encontrada" }); return; }
+
+    const [conv] = await db.select().from(conversations).where(eq(conversations.id, msg.conversationId)).limit(1);
+    if (!conv || conv.userId !== String(user.id)) { res.status(403).json({ error: "Sem permissão" }); return; }
+
+    // Strip markdown and emojis before sending to TTS; truncate to OpenAI limit
+    const clean = msg.content
       .replace(/\*\*(.*?)\*\*/g, "$1")
       .replace(/\*(.*?)\*/g, "$1")
       .replace(/#{1,6}\s/g, "")
       .replace(/[📌💡❓✅📝🎯📚🔁]/gu, "")
       .trim()
       .slice(0, 4000);
+
+    if (!clean) { res.status(400).json({ error: "Conteúdo vazio" }); return; }
 
     const mp3 = await openai.audio.speech.create({
       model: "tts-1",

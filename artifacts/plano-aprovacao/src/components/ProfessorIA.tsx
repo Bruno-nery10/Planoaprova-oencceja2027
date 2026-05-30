@@ -175,6 +175,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
   const abortRef = useRef<AbortController | null>(null);
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
   const currentAudioMsgIdRef = useRef<number | null>(null);
+  const audioAbortRef = useRef<AbortController | null>(null);
 
   const { data: conv, isLoading } = useGetOrCreateAiConversation(roomId);
 
@@ -201,6 +202,10 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
   };
 
   const stopAudio = useCallback(() => {
+    if (audioAbortRef.current) {
+      audioAbortRef.current.abort();
+      audioAbortRef.current = null;
+    }
     if (currentAudioRef.current) {
       currentAudioRef.current.pause();
       currentAudioRef.current.src = "";
@@ -212,46 +217,52 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
     }
   }, []);
 
-  const playAudio = useCallback(async (msgId: number, content: string) => {
+  const playAudio = useCallback(async (msgId: number) => {
     stopAudio();
 
     setAudioStates(prev => ({ ...prev, [msgId]: "loading" }));
     currentAudioMsgIdRef.current = msgId;
 
+    const abort = new AbortController();
+    audioAbortRef.current = abort;
+
     try {
-      const res = await fetch("/api/ai/audio", {
+      const res = await fetch(`/api/ai/messages/${msgId}/audio`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ text: content }),
+        signal: abort.signal,
       });
+
+      // Stale-request guard: if a newer request has replaced this one, bail out
+      if (audioAbortRef.current !== abort) return;
 
       if (!res.ok) throw new Error("Erro ao gerar áudio");
 
       const blob = await res.blob();
+
+      if (audioAbortRef.current !== abort) return;
+
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       currentAudioRef.current = audio;
 
-      audio.onended = () => {
+      const cleanup = () => {
         URL.revokeObjectURL(url);
         setAudioStates(prev => ({ ...prev, [msgId]: "idle" }));
-        currentAudioMsgIdRef.current = null;
-        currentAudioRef.current = null;
+        if (currentAudioMsgIdRef.current === msgId) currentAudioMsgIdRef.current = null;
+        if (currentAudioRef.current === audio) currentAudioRef.current = null;
       };
 
-      audio.onerror = () => {
-        URL.revokeObjectURL(url);
-        setAudioStates(prev => ({ ...prev, [msgId]: "idle" }));
-        currentAudioMsgIdRef.current = null;
-        currentAudioRef.current = null;
-      };
+      audio.onended = cleanup;
+      audio.onerror = cleanup;
 
       setAudioStates(prev => ({ ...prev, [msgId]: "playing" }));
       await audio.play();
-    } catch {
+    } catch (err: unknown) {
+      const error = err as { name?: string };
+      if (error.name === "AbortError") return;
       setAudioStates(prev => ({ ...prev, [msgId]: "idle" }));
-      currentAudioMsgIdRef.current = null;
+      if (currentAudioMsgIdRef.current === msgId) currentAudioMsgIdRef.current = null;
     }
   }, [stopAudio]);
 
@@ -435,7 +446,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
                 key={msg.id}
                 msg={msg}
                 audioState={msg.role === "assistant" ? (audioStates[msg.id] ?? "idle") : undefined}
-                onPlayAudio={msg.role === "assistant" ? () => playAudio(msg.id, msg.content) : undefined}
+                onPlayAudio={msg.role === "assistant" ? () => playAudio(msg.id) : undefined}
                 onStopAudio={msg.role === "assistant" ? stopAudio : undefined}
               />
             ))}
