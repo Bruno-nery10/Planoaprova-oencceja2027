@@ -1,0 +1,297 @@
+FUNCIONALIDADES PREMIUM DA DASHBOARD
+
+CONTAGEM REGRESSIVA OFICIAL ENCCEJA 2026
+
+Adicionar um card premium fixo no topo da Dashboard.
+
+Título:
+
+⏳ Contagem Regressiva Encceja 2026
+
+Data oficial da prova:
+
+23 de Agosto de 2026
+
+Exibir em tempo real:
+
+* Dias restantes
+* Horas restantes
+* Minutos restantes
+* Segundos restantes
+
+Exemplo:
+
+FALTAM APENAS
+
+85 Dias
+12 Horas
+37 Minutos
+18 Segundos
+
+PARA O ENCCEJA 2026
+
+Atualização automática em tempo real.
+
+---
+
+BARRA DE PROGRESSO DA JORNADA
+
+Exibir abaixo do contador:
+
+Sua Jornada até a Aprovação
+
+A barra deve ser preenchida automaticamente conforme:
+
+* Conteúdos concluídos
+* Exercícios respondidos
+* Simulados realizados
+* Redações corrigidas
+
+Exemplo:
+
+[████████████░░░░░░░]
+
+58% CONCLUÍDO
+
+---
+
+RADAR DE APROVAÇÃO
+
+Criar um sistema inteligente que analisa:
+
+* Questões respondidas
+* Simulados realizados
+* Desempenho por matéria
+* Evolução recente
+
+Exibir:
+
+🎯 Radar de Aprovação
+
+Probabilidade estimada de aprovação
+
+Exemplo:
+
+78%
+
+Status:
+
+🔴 Risco Alto
+
+🟡 Em Preparação
+
+🟢 Pronto para a Prova
+
+Mostrar:
+
+* Melhor matéria
+* Matéria mais fraca
+* Próxima recomendação de estudo
+
+Exemplo:
+
+Melhor matéria:
+Linguagens
+
+Precisa melhorar:
+Matemática
+
+Recomendação:
+Resolver 15 questões de porcentagem.
+
+---
+
+MENSAGENS DINÂMICAS DE URGÊNCIA
+
+O sistema deve alterar automaticamente a mensagem conforme a proximidade da prova.
+
+Mais de 120 dias:
+
+"Você ainda tem tempo para construir uma excelente preparação."
+
+Entre 120 e 60 dias:
+
+"Hora de acelerar seus estudos."
+
+Entre 60 e 30 dias:
+
+"A prova está chegando. Intensifique os simulados."
+
+Entre 30 e 7 dias:
+
+"Reta final. Foque nas revisões."
+
+Menos de 7 dias:
+
+"Confie na sua preparação. Você chegou até aqui."
+
+---
+
+PLANO DE ESTUDO INTELIGENTE
+
+Criar uma área chamada:
+
+📚 Meu Plano de Estudos
+
+A plataforma deve gerar automaticamente:
+
+* O que estudar hoje
+* O que revisar
+* Quantas questões responder
+* Quais matérias precisam de mais atenção
+
+Com base no desempenho individual do aluno.
+
+---
+
+MAPA DE APROVAÇÃO
+
+Criar uma tela exclusiva.
+
+Título:
+
+🗺️ Meu Caminho para Aprovação
+
+Exibir:
+
+Matemática
+Linguagens
+Humanas
+Natureza
+Redação
+
+Status:
+
+✅ Dominado
+
+⚠️ Em Evolução
+
+❌ Precisa Melhorar
+
+Mostrar progresso percentual por área.
+
+Exemplo:
+
+Matemática - 72%
+Linguagens - 84%
+Humanas - 66%
+Natureza - 70%
+Redação - 81%
+
+---
+
+SIMULADOR OFICIAL ENCCEJA
+
+Criar uma área chamada:
+
+🎯 Simulado Oficial
+
+O sistema deve reproduzir a experiência do Encceja.
+
+Estrutura:
+
+* 120 questões
+* Divididas por áreas
+* Cronômetro opcional
+* Resultado detalhado
+
+Ao finalizar:
+
+Mostrar:
+
+* Nota por área
+* Acertos
+* Erros
+* Percentual
+* Comparação com a meta de aprovação
+
+Se o aluno não atingir a meta:
+
+Gerar automaticamente um plano de recuperação focado nos pontos fracos.
+
+---
+
+CENTRAL DE REDAÇÃO IA
+
+Melhorar o módulo de redação.
+
+Além da correção tradicional:
+
+Mostrar:
+
+* Nota estimada
+* Clareza do texto
+* Coerência
+* Gramática
+* Argumentação
+
+Exibir gráfico de evolução das redações.
+
+Permitir comparação entre redações antigas e atuais.
+
+---
+
+DESAFIO DIÁRIO
+
+Criar uma área fixa.
+
+Título:
+
+🔥 Desafio do Dia
+
+Todos os dias:
+
+* Notícia atual
+* Questão estilo Encceja
+* Mini desafio
+* Frase motivacional
+
+Pontuação:
+
++10 pontos por participação
+
+Criar ranking individual de participação.
+
+---
+
+GAMIFICAÇÃO AVANÇADA
+
+Sistema de medalhas.
+
+Exemplos:
+
+🏅 Primeira Questão
+
+🏅 Primeira Redação
+
+🏅 Primeiro Simulado
+
+🏅 100 Questões Respondidas
+
+🏅 500 Questões Respondidas
+
+🏅 30 Dias de Estudo
+
+🏅 Reta Final Encceja
+
+Exibir vitrine de conquistas na Dashboard.
+
+---
+
+EXPERIÊNCIA MOBILE
+
+A plataforma deve se comportar como um aplicativo nativo.
+
+Prioridade máxima para:
+
+* Android
+* iPhone
+
+Menus rápidos
+Navegação simples
+Carregamento rápido
+Interface limpa e moderna
+
+OBJETIVO FINAL
+
+Criar uma plataforma premium que funcione como um treinador digital de aprovação, guiando o aluno diariamente, monitorando sua evolução, identificando dificuldades e aumentando significativamente suas chances de conquistar o certificado do Ensino Fundamental ou Ensino Médio através do Encceja.

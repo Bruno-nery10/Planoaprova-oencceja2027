@@ -12,7 +12,8 @@ import {
   LogOut,
   ShieldAlert,
   Menu,
-  X
+  X,
+  Map
 } from "lucide-react";
 import { useGetMe } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { href: "/simulation", label: "Simulados", icon: Target },
     { href: "/redacao", label: "Redação", icon: PenTool },
     { href: "/progresso", label: "Meu Progresso", icon: TrendingUp },
+    { href: "/mapa-aprovacao", label: "Mapa de Aprovação", icon: Map },
     { href: "/conquistas", label: "Conquistas", icon: Award },
     { href: "/desafio", label: "Desafio Diário", icon: Flame },
   ];
