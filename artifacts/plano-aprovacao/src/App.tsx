@@ -7,7 +7,7 @@ import { Switch, Route, Redirect, useLocation, Router as WouterRouter } from 'wo
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useGetMe } from "@workspace/api-client-react";
+import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 
 import Home from "./pages/Home";
 import NotFound from "./pages/not-found";
@@ -115,21 +115,39 @@ function HomeRedirect() {
 }
 
 function ProtectedRoute({ component: Component, adminOnly = false }: { component: any, adminOnly?: boolean }) {
-  const { data: me, isLoading } = useGetMe();
-  
-  if (isLoading) {
+  const { isSignedIn, isLoaded: clerkLoaded } = useUser();
+  const { data: me, isLoading: meLoading, isError: meError } = useGetMe({
+    query: { queryKey: getGetMeQueryKey(), enabled: !!isSignedIn, retry: 1 },
+  });
+
+  // Wait for Clerk to initialize
+  if (!clerkLoaded) {
     return <div className="flex h-[100dvh] items-center justify-center"><div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin"></div></div>;
   }
-  
-  if (!me) {
-    return <Redirect to="/" />;
+
+  // Clerk says not signed in → go to sign-in
+  if (!isSignedIn) {
+    return <Redirect to="/sign-in" />;
   }
-  
-  if (!me.level && Component !== Onboarding) {
+
+  // Waiting for profile API response
+  if (meLoading) {
+    return <div className="flex h-[100dvh] items-center justify-center"><div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin"></div></div>;
+  }
+
+  // API error (network issue, server error, etc.) — don't redirect, show spinner to retry
+  if (meError && !me) {
+    return <div className="flex h-[100dvh] items-center justify-center flex-col gap-3">
+      <div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin"></div>
+      <p className="text-sm text-muted-foreground">Conectando...</p>
+    </div>;
+  }
+
+  if (me && !me.level && Component !== Onboarding) {
     return <Redirect to="/onboarding" />;
   }
 
-  if (adminOnly && !me.isAdmin) {
+  if (me && adminOnly && !me.isAdmin) {
     return <Redirect to="/dashboard" />;
   }
 
@@ -188,87 +206,59 @@ function ClerkProviderWithRoutes() {
           <Route path="/sign-up/*?" component={SignUpPage} />
           
           <Route path="/onboarding">
-            <Show when="signed-in">
-              <ProtectedRoute component={Onboarding} />
-            </Show>
+            <ProtectedRoute component={Onboarding} />
           </Route>
           
           <Route path="/dashboard">
-            <Show when="signed-in">
-              <ProtectedRoute component={Dashboard} />
-            </Show>
+            <ProtectedRoute component={Dashboard} />
           </Route>
           
           <Route path="/rooms">
-            <Show when="signed-in">
-              <ProtectedRoute component={Rooms} />
-            </Show>
+            <ProtectedRoute component={Rooms} />
           </Route>
           
           <Route path="/rooms/:id">
-            <Show when="signed-in">
-              <ProtectedRoute component={RoomDetail} />
-            </Show>
+            <ProtectedRoute component={RoomDetail} />
           </Route>
 
           <Route path="/rooms/:id/study">
-            <Show when="signed-in">
-              <ProtectedRoute component={Study} />
-            </Show>
+            <ProtectedRoute component={Study} />
           </Route>
 
           <Route path="/rooms/:id/practice">
-            <Show when="signed-in">
-              <ProtectedRoute component={Practice} />
-            </Show>
+            <ProtectedRoute component={Practice} />
           </Route>
           
           <Route path="/simulation">
-            <Show when="signed-in">
-              <ProtectedRoute component={Simulations} />
-            </Show>
+            <ProtectedRoute component={Simulations} />
           </Route>
 
           <Route path="/simulation/:id">
-            <Show when="signed-in">
-              <ProtectedRoute component={ActiveSimulation} />
-            </Show>
+            <ProtectedRoute component={ActiveSimulation} />
           </Route>
 
           <Route path="/redacao">
-            <Show when="signed-in">
-              <ProtectedRoute component={Redacao} />
-            </Show>
+            <ProtectedRoute component={Redacao} />
           </Route>
 
           <Route path="/redacao/:id">
-            <Show when="signed-in">
-              <ProtectedRoute component={EssayDetail} />
-            </Show>
+            <ProtectedRoute component={EssayDetail} />
           </Route>
 
           <Route path="/progresso">
-            <Show when="signed-in">
-              <ProtectedRoute component={Progresso} />
-            </Show>
+            <ProtectedRoute component={Progresso} />
           </Route>
 
           <Route path="/conquistas">
-            <Show when="signed-in">
-              <ProtectedRoute component={Conquistas} />
-            </Show>
+            <ProtectedRoute component={Conquistas} />
           </Route>
 
           <Route path="/desafio">
-            <Show when="signed-in">
-              <ProtectedRoute component={Desafio} />
-            </Show>
+            <ProtectedRoute component={Desafio} />
           </Route>
           
           <Route path="/admin">
-            <Show when="signed-in">
-              <ProtectedRoute component={Admin} adminOnly={true} />
-            </Show>
+            <ProtectedRoute component={Admin} adminOnly={true} />
           </Route>
 
           <Route component={NotFound} />
