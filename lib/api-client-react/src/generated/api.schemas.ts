@@ -314,6 +314,33 @@ export interface AdminQuestionInput {
   explanation: string;
 }
 
+export interface AiConversation {
+  id: number;
+  roomId: number;
+  title: string;
+  createdAt: string;
+}
+
+export interface AiMessage {
+  id: number;
+  conversationId: number;
+  role: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface AiConversationWithMessages {
+  id: number;
+  roomId: number;
+  title: string;
+  createdAt: string;
+  messages: AiMessage[];
+}
+
+export interface AiMessageInput {
+  content: string;
+}
+
 export type ListRoomsParams = {
 level?: ListRoomsLevel;
 };

@@ -23,6 +23,8 @@ import type {
   Achievement,
   AdminQuestionInput,
   AdminStats,
+  AiConversationWithMessages,
+  AiMessageInput,
   AnswerInput,
   AnswerResult,
   ApprovalMapItem,
@@ -66,6 +68,155 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getGetOrCreateAiConversationUrl = (roomId: number,) => {
+
+
+
+
+  return `/api/ai/rooms/${roomId}/conversation`
+}
+
+/**
+ * @summary Get or create the Professor IA conversation for a room
+ */
+export const getOrCreateAiConversation = async (roomId: number, options?: RequestInit): Promise<AiConversationWithMessages> => {
+
+  return customFetch<AiConversationWithMessages>(getGetOrCreateAiConversationUrl(roomId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOrCreateAiConversationQueryKey = (roomId: number,) => {
+    return [
+    `/api/ai/rooms/${roomId}/conversation`
+    ] as const;
+    }
+
+
+export const getGetOrCreateAiConversationQueryOptions = <TData = Awaited<ReturnType<typeof getOrCreateAiConversation>>, TError = ErrorType<unknown>>(roomId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOrCreateAiConversation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOrCreateAiConversationQueryKey(roomId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOrCreateAiConversation>>> = ({ signal }) => getOrCreateAiConversation(roomId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(roomId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOrCreateAiConversation>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOrCreateAiConversationQueryResult = NonNullable<Awaited<ReturnType<typeof getOrCreateAiConversation>>>
+export type GetOrCreateAiConversationQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get or create the Professor IA conversation for a room
+ */
+
+export function useGetOrCreateAiConversation<TData = Awaited<ReturnType<typeof getOrCreateAiConversation>>, TError = ErrorType<unknown>>(
+ roomId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOrCreateAiConversation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOrCreateAiConversationQueryOptions(roomId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSendAiMessageUrl = (id: number,) => {
+
+
+
+
+  return `/api/ai/conversations/${id}/messages`
+}
+
+/**
+ * @summary Send a message to Professor IA (returns SSE stream)
+ */
+export const sendAiMessage = async (id: number,
+    aiMessageInput: AiMessageInput, options?: RequestInit): Promise<unknown> => {
+
+  return customFetch<unknown>(getSendAiMessageUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      aiMessageInput,)
+  }
+);}
+
+
+
+
+export const getSendAiMessageMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendAiMessage>>, TError,{id: number;data: BodyType<AiMessageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendAiMessage>>, TError,{id: number;data: BodyType<AiMessageInput>}, TContext> => {
+
+const mutationKey = ['sendAiMessage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendAiMessage>>, {id: number;data: BodyType<AiMessageInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  sendAiMessage(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendAiMessageMutationResult = NonNullable<Awaited<ReturnType<typeof sendAiMessage>>>
+    export type SendAiMessageMutationBody = BodyType<AiMessageInput>
+    export type SendAiMessageMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Send a message to Professor IA (returns SSE stream)
+ */
+export const useSendAiMessage = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendAiMessage>>, TError,{id: number;data: BodyType<AiMessageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendAiMessage>>,
+        TError,
+        {id: number;data: BodyType<AiMessageInput>},
+        TContext
+      > => {
+      return useMutation(getSendAiMessageMutationOptions(options));
+    }
 
 export const getHealthCheckUrl = () => {
 

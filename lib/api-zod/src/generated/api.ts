@@ -9,6 +9,40 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Get or create the Professor IA conversation for a room
+ */
+export const GetOrCreateAiConversationParams = zod.object({
+  "roomId": zod.coerce.number()
+})
+
+export const GetOrCreateAiConversationResponse = zod.object({
+  "id": zod.number(),
+  "roomId": zod.number(),
+  "title": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "messages": zod.array(zod.object({
+  "id": zod.number(),
+  "conversationId": zod.number(),
+  "role": zod.string(),
+  "content": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Send a message to Professor IA (returns SSE stream)
+ */
+export const SendAiMessageParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const SendAiMessageBody = zod.object({
+  "content": zod.string()
+})
+
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({

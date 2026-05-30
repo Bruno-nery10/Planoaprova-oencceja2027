@@ -18,8 +18,52 @@ tags:
   - name: achievements
   - name: dashboard
   - name: admin
+  - name: openai
+    description: Professor IA — chat com IA especializada no ENCCEJA
 
 paths:
+  /ai/rooms/{roomId}/conversation:
+    get:
+      operationId: getOrCreateAiConversation
+      tags: [openai]
+      summary: Get or create the Professor IA conversation for a room
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conversation with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiConversationWithMessages"
+
+  /ai/conversations/{id}/messages:
+    post:
+      operationId: sendAiMessage
+      tags: [openai]
+      summary: Send a message to Professor IA (returns SSE stream)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiMessageInput"
+      responses:
+        "200":
+          description: SSE stream of assistant response chunks
+          content:
+            text/event-stream: {}
+
   /healthz:
     get:
       operationId: healthCheck
@@ -1092,4 +1136,59 @@ components:
         correctKey:
           type: string
         explanation:
+          type: string
+
+    AiConversation:
+      type: object
+      required: [id, roomId, title, createdAt]
+      properties:
+        id:
+          type: integer
+        roomId:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    AiMessage:
+      type: object
+      required: [id, conversationId, role, content, createdAt]
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        role:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    AiConversationWithMessages:
+      type: object
+      required: [id, roomId, title, createdAt, messages]
+      properties:
+        id:
+          type: integer
+        roomId:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiMessage"
+
+    AiMessageInput:
+      type: object
+      required: [content]
+      properties:
+        content:
           type: string
