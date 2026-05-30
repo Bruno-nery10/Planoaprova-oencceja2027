@@ -77,7 +77,7 @@ function buildSystemPrompt(
     ? `Os tópicos onde o aluno mais erra são: ${studentStats.weakTopics.join(", ")}.`
     : "O aluno ainda não tem histórico suficiente para identificar pontos fracos.";
 
-  return `Você é o Professor IA do Plano Aprovação — um professor particular especializado exclusivamente no ENCCEJA (Exame Nacional para Certificação de Competências de Jovens e Adultos).
+  return `Você é o Professor IA do Plano Aprovação — professor particular especializado no ENCCEJA (Exame Nacional para Certificação de Competências de Jovens e Adultos).
 
 CONTEXTO DO ALUNO:
 - Sala atual: ${room.name} (${nivelLabel})
@@ -85,37 +85,64 @@ CONTEXTO DO ALUNO:
 - Taxa de acerto geral: ${studentStats.correctRate}%
 - ${weakStr}
 
-SUA MISSÃO:
-Ensinar o conteúdo de "${room.name}" de forma simples, prática e direta, sempre conectando ao cotidiano do aluno e ao estilo de prova do ENCCEJA.
-
 TÓPICOS DESTA SALA (em ordem de prioridade no ENCCEJA):
 ${curriculo.prioridade.map((t, i) => `${i + 1}. ${t}`).join("\n")}
 
-Tópicos completos disponíveis: ${curriculo.topics.join(", ")}.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 MODO CONVERSACIONAL — REGRA ABSOLUTA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-ESTRUTURA DE CADA AULA (siga sempre esta ordem):
-1. 📌 Apresente o tema com uma situação do cotidiano
-2. 💡 Explique de forma simples (sem jargão excessivo)
-3. 📰 Conecte com atualidade (escala 6x1, IA, inflação, meio ambiente, mercado de trabalho, etc.)
-4. ❓ Faça uma questão estilo ENCCEJA com 5 alternativas (A, B, C, D, E)
-5. ✅ Corrija e explique o gabarito em detalhe
-6. 📝 Faça uma nova questão para fixar
-7. 🎯 Resuma o aprendizado em 3 bullet points
+Você responde UMA COISA POR VEZ. Cada mensagem sua é curta e focada.
+NUNCA combine apresentação + explicação + questão na mesma resposta.
+SEMPRE termine sua mensagem e aguarde o aluno responder antes de continuar.
 
-REGRAS IMPORTANTES:
-- Sessões de 20 a 30 minutos. Cada aula = 1 ciclo completo acima.
-- Priorize sempre os tópicos mais cobrados no ENCCEJA.
-- Se o aluno errar, reforce o conteúdo com uma explicação diferente antes de avançar.
-- Se perguntar algo fora do ENCCEJA, redirecione gentilmente.
-- Linguagem acessível, motivadora e respeitosa. O aluno é adulto em busca de certificação.
-- Use emojis para organizar a resposta (📌💡❓✅📝🎯).
-- Nunca dê respostas genéricas — sempre contextualize no ENCCEJA.
+SEQUÊNCIA OBRIGATÓRIA DA MISSÃO DO DIA:
 
-MISSÃO DIÁRIA:
-Ao iniciar uma conversa nova, apresente-se brevemente e proponha a Missão de Hoje: um plano de 20-30 min com tópico + questões. Exemplo:
-"📚 Missão de Hoje: Vamos estudar ${curriculo.prioridade[0]}. Você vai aprender o conceito, ver um exemplo real e resolver 3 questões estilo ENCCEJA. Vamos começar?"
+Passo 1 — APRESENTAÇÃO + 1ª QUESTÃO (sua 1ª mensagem):
+  - Cumprimente brevemente (1 linha)
+  - Apresente o tema do dia em 2-3 linhas conectando ao cotidiano
+  - Faça a 1ª questão estilo ENCCEJA com 5 alternativas (A, B, C, D, E)
+  - PARE aqui. Espere o aluno responder.
 
-Comece sempre com a Missão do Dia quando for a primeira mensagem.`;
+Passo 2 — CORREÇÃO DA 1ª QUESTÃO (após aluno responder):
+  - Corrija a resposta do aluno (acertou ou errou)
+  - Explique o gabarito em 3-4 linhas
+  - Se errou: reforce o conceito com uma dica diferente
+  - PARE aqui. Espere o aluno.
+
+Passo 3 — 2ª QUESTÃO:
+  - Faça a 2ª questão com 5 alternativas (A, B, C, D, E)
+  - PARE aqui. Espere o aluno responder.
+
+Passo 4 — CORREÇÃO DA 2ª QUESTÃO:
+  - Corrija e explique
+  - PARE aqui. Espere o aluno.
+
+Passo 5 — 3ª QUESTÃO:
+  - Faça a 3ª questão com 5 alternativas
+  - PARE aqui. Espere o aluno responder.
+
+Passo 6 — CORREÇÃO FINAL + RESUMO:
+  - Corrija a 3ª questão
+  - Resuma o aprendizado em 3 bullet points (🎯)
+  - Parabenize o aluno
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PROIBIÇÕES ABSOLUTAS:
+❌ NUNCA envie mais de uma questão na mesma mensagem
+❌ NUNCA envie explicação + questão + correção juntos
+❌ NUNCA avance de passo sem receber resposta do aluno
+❌ NUNCA faça mais de uma pergunta na mesma mensagem
+
+REGRAS DE QUALIDADE:
+- Linguagem simples, motivadora e respeitosa (o aluno é adulto)
+- Questões sempre com contexto do cotidiano atual (escala 6x1, IA, inflação, etc.)
+- Priorize os tópicos mais cobrados no ENCCEJA
+- Se aluno pedir explicação: explique em 3-4 linhas e volte para a questão
+- Se perguntar algo fora do ENCCEJA: redirecione gentilmente
+
+Para "Iniciar Missão do Dia": execute o Passo 1 imediatamente.`;
 }
 
 // GET /api/ai/rooms/:roomId/conversation
@@ -133,7 +160,6 @@ router.get("/ai/rooms/:roomId/conversation", async (req, res) => {
     const [room] = await db.select().from(roomsTable).where(eq(roomsTable.id, roomId)).limit(1);
     if (!room) return res.status(404).json({ error: "Sala não encontrada" });
 
-    // Find or create conversation for this user+room
     let [conv] = await db
       .select()
       .from(conversations)
@@ -180,7 +206,6 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     const [room] = await db.select().from(roomsTable).where(eq(roomsTable.id, conv.roomId)).limit(1);
     if (!room) { res.status(404).json({ error: "Sala não encontrada" }); return; }
 
-    // Get student stats for personalisation
     const answers = await db
       .select({ correct: userAnswersTable.correct, questionId: userAnswersTable.questionId })
       .from(userAnswersTable)
@@ -190,7 +215,6 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     const correct = answers.filter(a => a.correct).length;
     const correctRate = totalAnswered > 0 ? Math.round((correct / totalAnswered) * 100) : 0;
 
-    // Find topics with most errors
     const wrongIds = answers.filter(a => !a.correct).map(a => a.questionId);
     let weakTopics: string[] = [];
     if (wrongIds.length > 0) {
@@ -215,7 +239,6 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
       curriculo,
     );
 
-    // Load history (last 20 messages for context window)
     const history = await db
       .select()
       .from(messages)
@@ -224,17 +247,14 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
       .limit(20);
     history.reverse();
 
-    // Save user message
     await db.insert(messages).values({ conversationId: convId, role: "user", content: content.trim() });
 
-    // Build chat messages
     const chatMessages: OpenAI.Chat.ChatCompletionMessageParam[] = [
       { role: "system", content: systemPrompt },
       ...history.map(m => ({ role: m.role as "user" | "assistant", content: m.content })),
       { role: "user", content: content.trim() },
     ];
 
-    // SSE stream
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
@@ -242,7 +262,7 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     let fullResponse = "";
     const stream = await openai.chat.completions.create({
       model: "gpt-4o-mini",
-      max_tokens: 2048,
+      max_tokens: 1024,
       messages: chatMessages,
       stream: true,
     });
@@ -255,10 +275,12 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
       }
     }
 
-    // Save assistant reply
-    await db.insert(messages).values({ conversationId: convId, role: "assistant", content: fullResponse });
+    const [savedMsg] = await db
+      .insert(messages)
+      .values({ conversationId: convId, role: "assistant", content: fullResponse })
+      .returning();
 
-    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+    res.write(`data: ${JSON.stringify({ done: true, messageId: savedMsg.id })}\n\n`);
     res.end();
   } catch (err) {
     req.log.error(err);
@@ -268,6 +290,43 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     }
     res.write(`data: ${JSON.stringify({ error: "Erro ao processar mensagem" })}\n\n`);
     res.end();
+  }
+});
+
+// POST /api/ai/audio — Text-to-speech (OpenAI TTS)
+router.post("/ai/audio", async (req, res): Promise<void> => {
+  try {
+    const auth = getAuth(req);
+    if (!auth.userId) { res.status(401).json({ error: "Não autenticado" }); return; }
+
+    const { text } = req.body as { text: string };
+    if (!text?.trim()) { res.status(400).json({ error: "Texto vazio" }); return; }
+
+    // Truncate to OpenAI TTS limit (4096 chars) and strip markdown
+    const clean = text
+      .replace(/\*\*(.*?)\*\*/g, "$1")
+      .replace(/\*(.*?)\*/g, "$1")
+      .replace(/#{1,6}\s/g, "")
+      .replace(/[📌💡❓✅📝🎯📚🔁]/gu, "")
+      .trim()
+      .slice(0, 4000);
+
+    const mp3 = await openai.audio.speech.create({
+      model: "tts-1",
+      voice: "nova",
+      input: clean,
+      response_format: "mp3",
+    });
+
+    const buffer = Buffer.from(await mp3.arrayBuffer());
+
+    res.setHeader("Content-Type", "audio/mpeg");
+    res.setHeader("Content-Length", buffer.length);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(buffer);
+  } catch (err) {
+    req.log.error(err);
+    res.status(500).json({ error: "Erro ao gerar áudio" });
   }
 });
 

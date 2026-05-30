@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Bot, Send, RotateCcw, ChevronDown, Loader2, GraduationCap } from "lucide-react";
+import { Send, RotateCcw, ChevronDown, Loader2, GraduationCap, Volume2, VolumeX, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGetOrCreateAiConversation } from "@workspace/api-client-react";
@@ -14,23 +13,75 @@ interface Message {
   createdAt: string;
 }
 
-function MessageBubble({ msg }: { msg: Message }) {
-  const isUser = msg.role === "user";
+type AudioState = "idle" | "loading" | "playing";
 
-  // Format assistant messages with simple markdown-like rendering
-  const formatContent = (text: string) => {
-    return text.split("\n").map((line, i) => {
-      // Bold **text**
-      const formatted = line.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-      return (
-        <p
-          key={i}
-          className={`leading-relaxed ${line === "" ? "mt-2" : "mt-0.5"} ${i === 0 ? "mt-0" : ""}`}
-          dangerouslySetInnerHTML={{ __html: formatted || "&nbsp;" }}
-        />
-      );
-    });
-  };
+function AudioButton({
+  state,
+  onPlay,
+  onStop,
+}: {
+  state: AudioState;
+  onPlay: () => void;
+  onStop: () => void;
+}) {
+  if (state === "loading") {
+    return (
+      <button
+        className="mt-2 flex items-center gap-1 text-[10px] text-muted-foreground opacity-70 cursor-default"
+        disabled
+      >
+        <Loader2 className="w-3 h-3 animate-spin" />
+        <span>Gerando áudio...</span>
+      </button>
+    );
+  }
+  if (state === "playing") {
+    return (
+      <button
+        onClick={onStop}
+        className="mt-2 flex items-center gap-1 text-[10px] text-primary hover:text-primary/80 transition-colors"
+      >
+        <Square className="w-3 h-3 fill-current" />
+        <span>Parar áudio</span>
+      </button>
+    );
+  }
+  return (
+    <button
+      onClick={onPlay}
+      className="mt-2 flex items-center gap-1 text-[10px] text-muted-foreground hover:text-primary transition-colors"
+    >
+      <Volume2 className="w-3 h-3" />
+      <span>Ouvir</span>
+    </button>
+  );
+}
+
+function formatContent(text: string) {
+  return text.split("\n").map((line, i) => {
+    const formatted = line.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+    return (
+      <p
+        key={i}
+        className={`leading-relaxed ${line === "" ? "mt-2" : "mt-0.5"} ${i === 0 ? "mt-0" : ""}`}
+        dangerouslySetInnerHTML={{ __html: formatted || "&nbsp;" }}
+      />
+    );
+  });
+}
+
+function MessageBubble({
+  msg,
+  audioState,
+  onPlayAudio,
+  onStopAudio,
+}: {
+  msg: Message;
+  audioState?: AudioState;
+  onPlayAudio?: () => void;
+  onStopAudio?: () => void;
+}) {
+  const isUser = msg.role === "user";
 
   return (
     <div className={`flex gap-3 ${isUser ? "flex-row-reverse" : "flex-row"}`}>
@@ -49,7 +100,16 @@ function MessageBubble({ msg }: { msg: Message }) {
         {isUser ? (
           <p>{msg.content}</p>
         ) : (
-          <div className="space-y-0">{formatContent(msg.content)}</div>
+          <>
+            <div className="space-y-0">{formatContent(msg.content)}</div>
+            {onPlayAudio && onStopAudio && (
+              <AudioButton
+                state={audioState ?? "idle"}
+                onPlay={onPlayAudio}
+                onStop={onStopAudio}
+              />
+            )}
+          </>
         )}
       </div>
     </div>
@@ -76,24 +136,13 @@ function TypingIndicator() {
 }
 
 function StreamingBubble({ content }: { content: string }) {
-  const formatted = content.split("\n").map((line, i) => {
-    const html = line.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-    return (
-      <p
-        key={i}
-        className={`leading-relaxed ${line === "" ? "mt-2" : "mt-0.5"} ${i === 0 ? "mt-0" : ""}`}
-        dangerouslySetInnerHTML={{ __html: html || "&nbsp;" }}
-      />
-    );
-  });
-
   return (
     <div className="flex gap-3">
       <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-1">
         <GraduationCap className="w-4 h-4" />
       </div>
       <div className="max-w-[85%] bg-muted text-foreground rounded-2xl rounded-tl-sm px-4 py-3 text-sm">
-        <div className="space-y-0">{formatted}</div>
+        <div className="space-y-0">{formatContent(content)}</div>
         <span className="inline-block w-0.5 h-4 bg-primary animate-pulse ml-0.5 align-text-bottom" />
       </div>
     </div>
@@ -120,9 +169,12 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
   const [streamContent, setStreamContent] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const [audioStates, setAudioStates] = useState<Record<number, AudioState>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const currentAudioRef = useRef<HTMLAudioElement | null>(null);
+  const currentAudioMsgIdRef = useRef<number | null>(null);
 
   const { data: conv, isLoading } = useGetOrCreateAiConversation(roomId);
 
@@ -148,6 +200,61 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
     setShowScrollBtn(el.scrollHeight - el.scrollTop - el.clientHeight > 100);
   };
 
+  const stopAudio = useCallback(() => {
+    if (currentAudioRef.current) {
+      currentAudioRef.current.pause();
+      currentAudioRef.current.src = "";
+      currentAudioRef.current = null;
+    }
+    if (currentAudioMsgIdRef.current !== null) {
+      setAudioStates(prev => ({ ...prev, [currentAudioMsgIdRef.current!]: "idle" }));
+      currentAudioMsgIdRef.current = null;
+    }
+  }, []);
+
+  const playAudio = useCallback(async (msgId: number, content: string) => {
+    stopAudio();
+
+    setAudioStates(prev => ({ ...prev, [msgId]: "loading" }));
+    currentAudioMsgIdRef.current = msgId;
+
+    try {
+      const res = await fetch("/api/ai/audio", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ text: content }),
+      });
+
+      if (!res.ok) throw new Error("Erro ao gerar áudio");
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      currentAudioRef.current = audio;
+
+      audio.onended = () => {
+        URL.revokeObjectURL(url);
+        setAudioStates(prev => ({ ...prev, [msgId]: "idle" }));
+        currentAudioMsgIdRef.current = null;
+        currentAudioRef.current = null;
+      };
+
+      audio.onerror = () => {
+        URL.revokeObjectURL(url);
+        setAudioStates(prev => ({ ...prev, [msgId]: "idle" }));
+        currentAudioMsgIdRef.current = null;
+        currentAudioRef.current = null;
+      };
+
+      setAudioStates(prev => ({ ...prev, [msgId]: "playing" }));
+      await audio.play();
+    } catch {
+      setAudioStates(prev => ({ ...prev, [msgId]: "idle" }));
+      currentAudioMsgIdRef.current = null;
+    }
+  }, [stopAudio]);
+
   const sendMessage = useCallback(async (text: string) => {
     if (!conversationId || !text.trim() || streaming) return;
 
@@ -162,6 +269,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
     setIsTyping(true);
     setStreaming(true);
     setStreamContent("");
+    stopAudio();
 
     abortRef.current = new AbortController();
 
@@ -182,6 +290,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
       const decoder = new TextDecoder();
       let buffer = "";
       let fullContent = "";
+      let serverMsgId: number | null = null;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -200,8 +309,10 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
               setStreamContent(fullContent);
             }
             if (data.done) {
+              serverMsgId = data.messageId ?? null;
+              const finalId = serverMsgId ?? Date.now() + 1;
               const assistantMsg: Message = {
-                id: Date.now() + 1,
+                id: finalId,
                 role: "assistant",
                 content: fullContent,
                 createdAt: new Date().toISOString(),
@@ -212,8 +323,9 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
           } catch {}
         }
       }
-    } catch (err: any) {
-      if (err.name !== "AbortError") {
+    } catch (err: unknown) {
+      const error = err as { name?: string };
+      if (error.name !== "AbortError") {
         const errMsg: Message = {
           id: Date.now() + 1,
           role: "assistant",
@@ -228,7 +340,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
       setStreamContent("");
       textareaRef.current?.focus();
     }
-  }, [conversationId, streaming]);
+  }, [conversationId, streaming, stopAudio]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -237,10 +349,11 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
     }
   };
 
-  const handleReset = async () => {
-    if (!conversationId || streaming) return;
-    // Clear messages client-side for now (conversation persists on server)
+  const handleReset = () => {
+    if (streaming) return;
+    stopAudio();
     setMessages([]);
+    setAudioStates({});
   };
 
   if (isLoading) {
@@ -298,8 +411,8 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
             <div>
               <p className="font-bold text-base">Olá! Sou o Professor IA.</p>
               <p className="text-sm text-muted-foreground mt-1 leading-relaxed max-w-xs mx-auto">
-                Vou te ajudar a estudar exatamente o que precisa para o ENCCEJA.<br/>
-                Escolha como quer começar:
+                Vou te ajudar a estudar exatamente o que precisa para o ENCCEJA.<br />
+                Cada aula é um bate-papo: eu faço uma questão, você responde, e avançamos juntos.
               </p>
             </div>
             <div className="grid grid-cols-1 gap-2 w-full max-w-sm">
@@ -317,7 +430,15 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
           </div>
         ) : (
           <>
-            {messages.map(msg => <MessageBubble key={msg.id} msg={msg} />)}
+            {messages.map(msg => (
+              <MessageBubble
+                key={msg.id}
+                msg={msg}
+                audioState={msg.role === "assistant" ? (audioStates[msg.id] ?? "idle") : undefined}
+                onPlayAudio={msg.role === "assistant" ? () => playAudio(msg.id, msg.content) : undefined}
+                onStopAudio={msg.role === "assistant" ? stopAudio : undefined}
+              />
+            ))}
             {isTyping && !streamContent && <TypingIndicator />}
             {streamContent && <StreamingBubble content={streamContent} />}
           </>
@@ -357,7 +478,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Digite sua dúvida ou pressione Enter para enviar..."
+            placeholder="Responda aqui ou tire uma dúvida..."
             className="resize-none min-h-[44px] max-h-28 rounded-xl text-sm py-2.5 leading-relaxed border-muted-foreground/20 focus:border-primary/50"
             rows={1}
             disabled={streaming}
