@@ -1,0 +1,220 @@
+ATUALIZAÇÃO CRÍTICA – CORREÇÃO E ESTABILIZAÇÃO DO SISTEMA
+
+IMPORTANTE:
+
+NÃO alterar o layout da plataforma.
+
+NÃO remover funcionalidades existentes.
+
+NÃO modificar a estrutura das salas.
+
+NÃO alterar login, dashboard, gamificação ou relatórios.
+
+O objetivo desta atualização é corrigir problemas graves de lógica, validação, geração de questões e comportamento dos Professores IA.
+
+────────────────────────────
+
+PROBLEMAS IDENTIFICADOS PELOS ALUNOS
+
+1. Correção incorreta de respostas
+
+Diversos alunos relataram que selecionaram a alternativa correta e o Professor IA marcou como errada.
+
+Em alguns casos, o próprio Professor IA realizou o cálculo e chegou exatamente ao resultado da alternativa escolhida pelo aluno, mas ainda assim marcou a questão como incorreta.
+
+Isso compromete totalmente a confiança na plataforma.
+
+────────────────────────────
+
+CORREÇÃO OBRIGATÓRIA
+
+Antes de exibir qualquer feedback ao aluno:
+
+* Validar a resposta correta armazenada no banco de dados
+* Comparar a alternativa selecionada com o gabarito oficial
+* Somente depois gerar a explicação
+
+O Professor IA nunca deve "inventar" qual é a resposta correta.
+
+A resposta correta deve vir de uma fonte estruturada.
+
+Fluxo obrigatório:
+
+Questão → Gabarito → Validação → Feedback
+
+Nunca:
+
+Questão → IA decide a resposta → Feedback
+
+────────────────────────────
+
+2. Alucinação dos Professores IA
+
+Atualmente os Professores IA estão criando explicações inconsistentes.
+
+Em alguns casos:
+
+* Afirmam que uma resposta está errada quando está correta
+* Apresentam cálculos incorretos
+* Mudam o raciocínio durante a correção
+* Contradizem o próprio gabarito
+
+────────────────────────────
+
+CORREÇÃO OBRIGATÓRIA
+
+Os Professores IA devem atuar apenas como explicadores.
+
+A IA não pode decidir qual é a alternativa correta.
+
+A alternativa correta deve sempre vir do banco de dados.
+
+A IA deve receber:
+
+* Pergunta
+* Alternativas
+* Resposta correta
+* Explicação oficial
+
+E apenas transformar isso em linguagem didática.
+
+────────────────────────────
+
+3. Erros em Matemática
+
+Foi identificado que várias questões matemáticas estão apresentando:
+
+* Cálculos incorretos
+* Resultados inconsistentes
+* Correções conflitantes
+
+────────────────────────────
+
+CORREÇÃO OBRIGATÓRIA
+
+Toda questão matemática deve utilizar:
+
+* Motor matemático determinístico
+* Validação numérica
+* Cálculo automático verificável
+
+A resposta matemática não pode ser gerada apenas pelo modelo de IA.
+
+Implementar verificação matemática antes de exibir qualquer correção.
+
+O sistema deve validar:
+
+* Soma
+* Subtração
+* Multiplicação
+* Divisão
+* Porcentagem
+* Regra de três
+* Juros
+* Estatística
+* Probabilidade
+* Geometria
+
+Sempre utilizando cálculo real.
+
+────────────────────────────
+
+4. Simulados com falhas
+
+Problemas relatados:
+
+* Questões repetidas
+* Perguntas iguais em simulados consecutivos
+* Baixa variedade
+
+────────────────────────────
+
+CORREÇÃO OBRIGATÓRIA
+
+Criar sistema de rotação inteligente.
+
+Regras:
+
+* Evitar repetição recente
+* Priorizar questões ainda não respondidas
+* Variar níveis de dificuldade
+* Variar temas
+
+O mesmo simulado não deve ser gerado duas vezes para o mesmo aluno.
+
+────────────────────────────
+
+5. Banco de Questões
+
+Criar estrutura obrigatória:
+
+Questão
+
+Alternativas
+
+Resposta correta
+
+Explicação oficial
+
+Nível de dificuldade
+
+Assunto
+
+Matéria
+
+Nível de ensino
+
+Data de criação
+
+Tags
+
+────────────────────────────
+
+6. Auditoria de Qualidade
+
+Adicionar sistema interno de validação.
+
+Antes de publicar uma questão:
+
+Verificar:
+
+✓ Existe apenas uma resposta correta
+
+✓ Explicação compatível com o gabarito
+
+✓ Alternativas sem duplicidade
+
+✓ Cálculos consistentes
+
+✓ Texto sem ambiguidades
+
+────────────────────────────
+
+7. Professor IA Especialista
+
+O Professor IA deve assumir apenas o papel de:
+
+* Tutor
+* Mentor
+* Explicador
+* Orientador
+
+Nunca o papel de corretor autônomo.
+
+Quem corrige é o sistema baseado no gabarito.
+
+Quem explica é a IA.
+
+────────────────────────────
+
+8. Meta de Confiabilidade
+
+Objetivo desta atualização:
+
+* Eliminar alucinações
+* Eliminar correções incorretas
+* Eliminar cálculos errados
+* Eliminar simulados repetitivos
+* Garantir consistência entre gabarito, correção e explicação
+
+A plataforma deve entregar uma experiência confiável, estável e adequada para preparação do Encceja, com comportamento previsível e auditável em todas as questões e simulados.

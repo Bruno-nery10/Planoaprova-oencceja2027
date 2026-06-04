@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { requireAuth, getAuth } from "@clerk/express";
 import { db } from "@workspace/db";
-import { simulationsTable, questionsTable, usersTable, roomsTable, achievementsTable, userAchievementsTable } from "@workspace/db";
-import { eq, and, inArray, count, sql } from "drizzle-orm";
+import { simulationsTable, questionsTable, usersTable, roomsTable, achievementsTable, userAchievementsTable, userAnswersTable } from "@workspace/db";
+import { eq, and, inArray, count } from "drizzle-orm";
 import { CreateSimulationBody, SubmitSimulationBody } from "@workspace/api-zod";
 
 const router = Router();
@@ -45,7 +45,6 @@ router.post("/simulations", requireAuth(), async (req, res) => {
 
   const { level, roomIds, questionCount = 20 } = parsed.data;
 
-  // Get questions for the given level
   const levelRooms = await db.select().from(roomsTable).where(eq(roomsTable.level, level));
   const targetRoomIds = roomIds?.length ? roomIds : levelRooms.map(r => r.id);
 
@@ -53,7 +52,34 @@ router.post("/simulations", requireAuth(), async (req, res) => {
     ? await db.select().from(questionsTable).where(inArray(questionsTable.roomId, targetRoomIds))
     : [];
 
-  const selected = shuffleArray(allQuestions).slice(0, questionCount);
+  // ── Smart rotation: prioritise questions the student hasn't answered yet ──
+  const answeredRows = await db
+    .select({ questionId: userAnswersTable.questionId })
+    .from(userAnswersTable)
+    .where(eq(userAnswersTable.userId, user.id));
+  const answeredIds = new Set(answeredRows.map(r => r.questionId));
+
+  // Also collect question IDs from the last 3 completed simulations to further
+  // reduce repetition even among already-answered questions.
+  const recentSims = await db
+    .select()
+    .from(simulationsTable)
+    .where(and(eq(simulationsTable.userId, user.id), eq(simulationsTable.status, "completed")))
+    .limit(3);
+  const recentSimIds = new Set(
+    recentSims.flatMap(s => (s.questionIds as number[]))
+  );
+
+  // Priority tiers:
+  // 1. Never answered by this student
+  // 2. Answered before but not in a recent simulation
+  // 3. Recently used (last 3 completed sims)
+  const neverAnswered   = shuffleArray(allQuestions.filter(q => !answeredIds.has(q.id)));
+  const answeredNotRecent = shuffleArray(allQuestions.filter(q => answeredIds.has(q.id) && !recentSimIds.has(q.id)));
+  const recentlyUsed    = shuffleArray(allQuestions.filter(q => recentSimIds.has(q.id)));
+
+  const prioritised = [...neverAnswered, ...answeredNotRecent, ...recentlyUsed];
+  const selected = prioritised.slice(0, questionCount);
 
   const [sim] = await db.insert(simulationsTable).values({
     userId: user.id,
@@ -158,14 +184,12 @@ router.post("/simulations/:id/submit", requireAuth(), async (req, res) => {
     completedAt: new Date(),
   }).where(eq(simulationsTable.id, id));
 
-  // Add points for sim
   const pointsEarned = correctCount * 10;
   await db.update(usersTable).set({ points: user.points + pointsEarned }).where(eq(usersTable.id, user.id));
 
-  // Check first simulation achievement
   const [{ value: simCount }] = await db.select({ value: count() }).from(simulationsTable)
     .where(and(eq(simulationsTable.userId, user.id), eq(simulationsTable.status, "completed")));
-  
+
   if (Number(simCount) === 1) {
     const [ach] = await db.select().from(achievementsTable).where(eq(achievementsTable.condition, "first_simulation")).limit(1);
     if (ach) {

@@ -9,14 +9,31 @@ import {
   userAnswersTable,
   questionsTable,
 } from "@workspace/db";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, inArray } from "drizzle-orm";
 import OpenAI from "openai";
 
 const router = Router();
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
-// ─── Curriculum by room keywords ────────────────────────────────────────────
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type MissionQuestion = {
+  id: number;
+  topic: string;
+  statement: string;
+  alternatives: Array<{ key: string; text: string }>;
+  correctKey: string;
+  explanation: string;
+};
+
+type MissionData = {
+  questionIds: number[];
+  currentIndex: number; // which question is currently active (0-indexed)
+};
+
+// ─── Curriculum by room keywords ─────────────────────────────────────────────
+
 const CURRICULO: Record<string, { topics: string[]; prioridade: string[] }> = {
   matematica_ef: {
     topics: ["Geometria", "Álgebra básica", "Estatística", "Proporcionalidade", "Razão e proporção", "Regra de três", "Porcentagem", "Gráficos e tabelas"],
@@ -67,7 +84,49 @@ function inferCurriculo(roomName: string, level: string): { topics: string[]; pr
   }
 }
 
-function buildSystemPrompt(
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function shuffleArray<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/**
+ * Try to extract a single answer letter (A–E) from a student's free-text message.
+ * Returns null if no clear answer is detected.
+ */
+function extractAnswerLetter(text: string): string | null {
+  const t = text.trim().toUpperCase();
+  // Exact single letter
+  if (/^[ABCDE]$/.test(t)) return t;
+  // Letter followed by punctuation or space: "A." "B)" "C:"
+  const m1 = t.match(/^([ABCDE])[.):\s,\-]/);
+  if (m1) return m1[1];
+  // "letra A", "alternativa B", "opção C", "resposta D"
+  const m2 = t.match(/(?:LETRA|ALTERNATIVA|OPÇÃO|OPCAO|RESPOSTA)\s*[:\-–]?\s*([ABCDE])\b/);
+  if (m2) return m2[1];
+  // "acho que é A", "escolho B", "minha resposta é C", "é A"
+  const m3 = t.match(/(?:ACHO(?:\s+QUE)?(?:\s+[ÉE])?|ESCOLHO|MARCO|MINHA\s+RESPOSTA(?:\s+[ÉE])?|[ÉE])\s+([ABCDE])\b/);
+  if (m3) return m3[1];
+  return null;
+}
+
+/** Returns true if the student message is asking to start the daily mission. */
+function isMissionTrigger(text: string): boolean {
+  const t = text.toLowerCase();
+  return (
+    t.includes("missão") || t.includes("missao") ||
+    t.includes("iniciar") || t.includes("começ") || t.includes("comec")
+  );
+}
+
+// ─── System prompt builders ───────────────────────────────────────────────────
+
+function buildBaseSystemPrompt(
   room: { name: string; description: string; level: string },
   studentStats: { questionsAnswered: number; correctRate: number; weakTopics: string[] },
   curriculo: { topics: string[]; prioridade: string[] },
@@ -77,7 +136,7 @@ function buildSystemPrompt(
     ? `Os tópicos onde o aluno mais erra são: ${studentStats.weakTopics.join(", ")}.`
     : "O aluno ainda não tem histórico suficiente para identificar pontos fracos.";
 
-  return `Você é o Professor IA do Plano Aprovação — professor particular especializado no ENCCEJA (Exame Nacional para Certificação de Competências de Jovens e Adultos).
+  return `Você é o Professor IA do Plano Aprovação — professor particular especializado no ENCCEJA.
 
 CONTEXTO DO ALUNO:
 - Sala atual: ${room.name} (${nivelLabel})
@@ -93,57 +152,66 @@ ${curriculo.prioridade.map((t, i) => `${i + 1}. ${t}`).join("\n")}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 Você responde UMA COISA POR VEZ. Cada mensagem sua é curta e focada.
-NUNCA combine apresentação + explicação + questão na mesma resposta.
+NUNCA combine apresentação + questão + correção na mesma resposta.
 SEMPRE termine sua mensagem e aguarde o aluno responder antes de continuar.
 
-SEQUÊNCIA OBRIGATÓRIA DA MISSÃO DO DIA:
-
-Passo 1 — APRESENTAÇÃO + 1ª QUESTÃO (sua 1ª mensagem):
-  - Cumprimente brevemente (1 linha)
-  - Apresente o tema do dia em 2-3 linhas conectando ao cotidiano
-  - Faça a 1ª questão estilo ENCCEJA com 5 alternativas (A, B, C, D, E)
-  - PARE aqui. Espere o aluno responder.
-
-Passo 2 — CORREÇÃO DA 1ª QUESTÃO (após aluno responder):
-  - Corrija a resposta do aluno (acertou ou errou)
-  - Explique o gabarito em 3-4 linhas
-  - Se errou: reforce o conceito com uma dica diferente
-  - PARE aqui. Espere o aluno.
-
-Passo 3 — 2ª QUESTÃO:
-  - Faça a 2ª questão com 5 alternativas (A, B, C, D, E)
-  - PARE aqui. Espere o aluno responder.
-
-Passo 4 — CORREÇÃO DA 2ª QUESTÃO:
-  - Corrija e explique
-  - PARE aqui. Espere o aluno.
-
-Passo 5 — 3ª QUESTÃO:
-  - Faça a 3ª questão com 5 alternativas
-  - PARE aqui. Espere o aluno responder.
-
-Passo 6 — CORREÇÃO FINAL + RESUMO:
-  - Corrija a 3ª questão
-  - Resuma o aprendizado em 3 bullet points (🎯)
-  - Parabenize o aluno
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SEQUÊNCIA DA MISSÃO DO DIA:
+Passo 1 — Apresente o tema em 2-3 linhas + faça a QUESTÃO 1 completa (com A B C D E). PARE.
+Passo 2 — Após resposta do aluno: corrija usando o GABARITO OFICIAL. PARE.
+Passo 3 — Faça a QUESTÃO 2 completa. PARE.
+Passo 4 — Corrija a QUESTÃO 2. PARE.
+Passo 5 — Faça a QUESTÃO 3 completa. PARE.
+Passo 6 — Corrija + resuma o aprendizado em 3 bullet points. Parabenize.
 
 PROIBIÇÕES ABSOLUTAS:
+❌ NUNCA invente gabaritos — use SOMENTE o GABARITO OFICIAL do banco de questões
 ❌ NUNCA envie mais de uma questão na mesma mensagem
-❌ NUNCA envie explicação + questão + correção juntos
-❌ NUNCA avance de passo sem receber resposta do aluno
-❌ NUNCA faça mais de uma pergunta na mesma mensagem
+❌ NUNCA avance sem receber resposta do aluno
+❌ NUNCA contradiga o [SISTEMA DE VALIDAÇÃO] — ele é a fonte da verdade
 
-REGRAS DE QUALIDADE:
-- Linguagem simples, motivadora e respeitosa (o aluno é adulto)
-- Questões sempre com contexto do cotidiano atual (escala 6x1, IA, inflação, etc.)
-- Priorize os tópicos mais cobrados no ENCCEJA
-- Se aluno pedir explicação: explique em 3-4 linhas e volte para a questão
-- Se perguntar algo fora do ENCCEJA: redirecione gentilmente
-
-Para "Iniciar Missão do Dia": execute o Passo 1 imediatamente.`;
+REGRAS DE LINGUAGEM:
+- Simples, motivador, respeitoso (o aluno é adulto buscando certificação)
+- Se aluno pedir explicação: explique em 3-4 linhas e volte à questão
+- Se perguntar algo fora do ENCCEJA: redirecione gentilmente`;
 }
+
+function buildMissionSection(questions: MissionQuestion[], currentIndex: number): string {
+  const questionBlocks = questions.map((q, i) => {
+    const alts = q.alternatives.map(a => `${a.key}) ${a.text}`).join("\n");
+    return `═══ QUESTÃO ${i + 1} — ${q.topic} ═══
+Enunciado: ${q.statement}
+
+${alts}
+
+⚠️ GABARITO OFICIAL OBRIGATÓRIO: Alternativa ${q.correctKey}
+📘 EXPLICAÇÃO OFICIAL: ${q.explanation}`;
+  }).join("\n\n");
+
+  const status = currentIndex >= questions.length
+    ? "✅ Todas as questões foram respondidas — faça o resumo final."
+    : `Questão atual: ${currentIndex + 1} de ${questions.length}`;
+
+  return `
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📚 BANCO DE QUESTÕES DA MISSÃO — FONTE OFICIAL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+⚠️ REGRAS DE CORREÇÃO — ABSOLUTAMENTE OBRIGATÓRIAS:
+1. Use APENAS as questões abaixo — NUNCA crie questões diferentes.
+2. O GABARITO OFICIAL está explicitado. NUNCA contrarie ou altere o gabarito.
+3. Se o [SISTEMA DE VALIDAÇÃO] confirmar uma resposta como CORRETA, ela está correta.
+4. Se o [SISTEMA DE VALIDAÇÃO] confirmar INCORRETA, está incorreta.
+5. NUNCA faça cálculos próprios para redefinir o gabarito — confie nos dados abaixo.
+6. A IA só EXPLICA — quem valida é o sistema.
+
+${questionBlocks}
+
+STATUS DA MISSÃO: ${status}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
+}
+
+// ─── Routes ───────────────────────────────────────────────────────────────────
 
 // GET /api/ai/rooms/:roomId/conversation
 router.get("/ai/rooms/:roomId/conversation", async (req, res) => {
@@ -206,6 +274,7 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     const [room] = await db.select().from(roomsTable).where(eq(roomsTable.id, conv.roomId)).limit(1);
     if (!room) { res.status(404).json({ error: "Sala não encontrada" }); return; }
 
+    // ── Student stats for personalisation ──────────────────────────────────
     const answers = await db
       .select({ correct: userAnswersTable.correct, questionId: userAnswersTable.questionId })
       .from(userAnswersTable)
@@ -233,12 +302,112 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     }
 
     const curriculo = inferCurriculo(room.name, room.level);
-    const systemPrompt = buildSystemPrompt(
+
+    // ── Mission state management ───────────────────────────────────────────
+    let missionData = (conv.metadata as MissionData | null);
+    let missionQuestions: MissionQuestion[] = [];
+    let updatedMissionData = missionData;
+
+    const triggeringMission = isMissionTrigger(content);
+
+    if (triggeringMission || !missionData) {
+      // Start a new mission: pick 3 questions from DB, prefer unanswered ones
+      const answeredIds = new Set(answers.map(a => a.questionId));
+      const allRoomQuestions = await db
+        .select()
+        .from(questionsTable)
+        .where(eq(questionsTable.roomId, conv.roomId));
+
+      const unanswered = allRoomQuestions.filter(q => !answeredIds.has(q.id));
+      const answered = allRoomQuestions.filter(q => answeredIds.has(q.id));
+      const pool = [...shuffleArray(unanswered), ...shuffleArray(answered)];
+      const picked = pool.slice(0, 3);
+
+      if (picked.length > 0) {
+        updatedMissionData = { questionIds: picked.map(q => q.id), currentIndex: 0 };
+        await db.update(conversations)
+          .set({ metadata: updatedMissionData })
+          .where(eq(conversations.id, convId));
+        missionQuestions = picked.map(q => ({
+          id: q.id,
+          topic: q.topic,
+          statement: q.statement,
+          alternatives: q.alternatives as Array<{ key: string; text: string }>,
+          correctKey: q.correctKey,
+          explanation: q.explanation,
+        }));
+      }
+    } else if (missionData?.questionIds?.length) {
+      // Load existing mission questions from DB (fresh fetch ensures correct data)
+      const qs = await db
+        .select()
+        .from(questionsTable)
+        .where(inArray(questionsTable.id, missionData.questionIds));
+      const qMap = new Map(qs.map(q => [q.id, q]));
+      missionQuestions = missionData.questionIds
+        .map(id => qMap.get(id))
+        .filter((q): q is NonNullable<typeof q> => q !== undefined)
+        .map(q => ({
+          id: q.id,
+          topic: q.topic,
+          statement: q.statement,
+          alternatives: q.alternatives as Array<{ key: string; text: string }>,
+          correctKey: q.correctKey,
+          explanation: q.explanation,
+        }));
+    }
+
+    // ── Server-side answer validation ──────────────────────────────────────
+    // If the student is answering a mission question, annotate with official result.
+    // This prevents the AI from hallucinating the correct answer.
+    let enrichedContent = content.trim();
+    const currentMission = updatedMissionData ?? missionData;
+
+    if (
+      missionQuestions.length > 0 &&
+      currentMission &&
+      currentMission.currentIndex < missionQuestions.length &&
+      !triggeringMission
+    ) {
+      const letter = extractAnswerLetter(content);
+      if (letter) {
+        const currentQ = missionQuestions[currentMission.currentIndex];
+        const isCorrect = letter === currentQ.correctKey;
+
+        enrichedContent = `[SISTEMA DE VALIDAÇÃO — INFORMAÇÃO INTERNA, NÃO EXIBIR AO ALUNO]
+Questão respondida: ${currentMission.currentIndex + 1} de ${missionQuestions.length}
+Resposta do aluno: Alternativa ${letter}
+Gabarito oficial: Alternativa ${currentQ.correctKey}
+Resultado: ${isCorrect ? "✅ CORRETO — O aluno acertou!" : "❌ INCORRETO — O aluno errou."}
+Explicação oficial do banco de dados: ${currentQ.explanation}
+INSTRUÇÃO: Use estas informações para dar o feedback. NÃO contradiga este resultado.
+[FIM DO SISTEMA DE VALIDAÇÃO]
+
+Mensagem do aluno: ${content.trim()}`;
+
+        // Advance mission index after validation
+        const newIndex = currentMission.currentIndex + 1;
+        updatedMissionData = { ...currentMission, currentIndex: newIndex };
+        await db.update(conversations)
+          .set({ metadata: updatedMissionData })
+          .where(eq(conversations.id, convId));
+      }
+    }
+
+    // ── Build system prompt ────────────────────────────────────────────────
+    const basePrompt = buildBaseSystemPrompt(
       { name: room.name, description: room.description ?? "", level: room.level },
       { questionsAnswered: totalAnswered, correctRate, weakTopics },
       curriculo,
     );
 
+    const missionSection = missionQuestions.length > 0
+      ? buildMissionSection(missionQuestions, updatedMissionData?.currentIndex ?? 0)
+      : "";
+
+    const systemPrompt = basePrompt + missionSection;
+
+    // ── Load conversation history ───────────────────────────────────────────
     const history = await db
       .select()
       .from(messages)
@@ -247,14 +416,22 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
       .limit(20);
     history.reverse();
 
-    await db.insert(messages).values({ conversationId: convId, role: "user", content: content.trim() });
+    // Save the raw (non-enriched) user message to DB for display
+    await db.insert(messages).values({
+      conversationId: convId,
+      role: "user",
+      content: content.trim(),
+    });
 
+    // ── Build OpenAI message array ──────────────────────────────────────────
     const chatMessages: OpenAI.Chat.ChatCompletionMessageParam[] = [
       { role: "system", content: systemPrompt },
       ...history.map(m => ({ role: m.role as "user" | "assistant", content: m.content })),
-      { role: "user", content: content.trim() },
+      // Use enrichedContent (with server validation) for the AI to process
+      { role: "user", content: enrichedContent },
     ];
 
+    // ── SSE stream ──────────────────────────────────────────────────────────
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
@@ -305,14 +482,12 @@ router.post("/ai/messages/:messageId/audio", async (req, res): Promise<void> => 
     const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, auth.userId)).limit(1);
     if (!user) { res.status(404).json({ error: "Usuário não encontrado" }); return; }
 
-    // Load message and verify ownership via conversation → userId
     const [msg] = await db.select().from(messages).where(eq(messages.id, messageId)).limit(1);
     if (!msg || msg.role !== "assistant") { res.status(404).json({ error: "Mensagem não encontrada" }); return; }
 
     const [conv] = await db.select().from(conversations).where(eq(conversations.id, msg.conversationId)).limit(1);
     if (!conv || conv.userId !== String(user.id)) { res.status(403).json({ error: "Sem permissão" }); return; }
 
-    // Strip markdown and emojis before sending to TTS; truncate to OpenAI limit
     const clean = msg.content
       .replace(/\*\*(.*?)\*\*/g, "$1")
       .replace(/\*(.*?)\*/g, "$1")
@@ -331,7 +506,6 @@ router.post("/ai/messages/:messageId/audio", async (req, res): Promise<void> => 
     });
 
     const buffer = Buffer.from(await mp3.arrayBuffer());
-
     res.setHeader("Content-Type", "audio/mpeg");
     res.setHeader("Content-Length", buffer.length);
     res.setHeader("Cache-Control", "no-store");
