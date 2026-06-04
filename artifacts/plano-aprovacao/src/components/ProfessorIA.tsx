@@ -415,6 +415,9 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
       let buffer = "";
       let fullContent = "";
       let serverMsgId: number | null = null;
+      // Buffer the question event — added to messages AFTER the AI message so
+      // the user reads the explanation first, then sees the question card below.
+      let pendingQuestion: QuestionMessage | null = null;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -449,15 +452,17 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
               setMessages(prev => [...prev, validationMsg]);
             }
 
-            // ── Question event (server-rendered card, shown AFTER AI intro/explanation) ──
-            // The AI never writes question text — the server emits the DB question directly.
+            // ── Question event — buffered, inserted AFTER the AI message ──
+            // The AI never writes question text; the server emits the real DB question.
+            // We buffer it here and flush it in the `done` handler so the order is:
+            //   [AI explanation text] → [question card]   (never the reverse)
             if (data.question) {
               const q = data.question as {
                 id: number; statement: string;
                 alternatives: Array<{ key: string; text: string }>;
                 questionIndex: number; questionTotal: number;
               };
-              const questionMsg: QuestionMessage = {
+              pendingQuestion = {
                 id: Date.now() + Math.random(),
                 role: "question",
                 statement: q.statement,
@@ -466,10 +471,9 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
                 questionTotal: q.questionTotal,
                 createdAt: new Date().toISOString(),
               };
-              setMessages(prev => [...prev, questionMsg]);
             }
 
-            // ── AI explanation text ──
+            // ── AI explanation text (streams in character by character) ──
             if (data.content) {
               fullContent += data.content;
               setStreamContent(fullContent);
@@ -484,7 +488,13 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
                 content: fullContent,
                 createdAt: new Date().toISOString(),
               };
-              setMessages(prev => [...prev, assistantMsg]);
+              // Always: AI message first, question card second
+              setMessages(prev => {
+                const next = [...prev, assistantMsg];
+                if (pendingQuestion) next.push(pendingQuestion);
+                return next;
+              });
+              pendingQuestion = null;
               setStreamContent("");
             }
           } catch {}
