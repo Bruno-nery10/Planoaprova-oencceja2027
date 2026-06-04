@@ -1,0 +1,219 @@
+CORREÇÃO CRÍTICA – SISTEMA DE SIMULADOS
+
+IMPORTANTE:
+
+NÃO alterar o layout atual da página de Simulados.
+
+NÃO remover funcionalidades existentes.
+
+O objetivo desta atualização é corrigir a geração dos simulados para que a quantidade de questões exibidas seja exatamente a escolhida pelo aluno e para eliminar repetições desnecessárias.
+
+────────────────────────────
+
+PROBLEMA IDENTIFICADO
+
+Atualmente, quando o aluno cria um novo simulado:
+
+* Seleciona 10 questões
+* Seleciona 20 questões
+* Seleciona 30 questões
+
+Independentemente da opção escolhida, o sistema gera apenas 4 questões.
+
+Isso é um erro grave de funcionamento.
+
+────────────────────────────
+
+COMPORTAMENTO CORRETO
+
+Se o aluno selecionar:
+
+10 questões
+
+O sistema deve gerar exatamente 10 questões.
+
+────────────────────────────
+
+Se o aluno selecionar:
+
+20 questões
+
+O sistema deve gerar exatamente 20 questões.
+
+────────────────────────────
+
+Se o aluno selecionar:
+
+30 questões
+
+O sistema deve gerar exatamente 30 questões.
+
+────────────────────────────
+
+VALIDAÇÃO OBRIGATÓRIA
+
+Antes de iniciar o simulado:
+
+Verificar:
+
+requested_questions
+
+Exemplo:
+
+10
+
+Buscar exatamente:
+
+10 questões válidas
+
+Não menos.
+
+Não mais.
+
+O total exibido deve ser idêntico ao solicitado pelo aluno.
+
+────────────────────────────
+
+DISTRIBUIÇÃO DAS QUESTÕES
+
+O sistema deve distribuir questões de forma equilibrada.
+
+Exemplo para Ensino Médio:
+
+Matemática
+
+Linguagens
+
+Ciências Humanas
+
+Ciências da Natureza
+
+O aluno não deve receber 10 questões seguidas do mesmo tema.
+
+Distribuir conteúdos para criar uma experiência semelhante ao Encceja.
+
+────────────────────────────
+
+REPETIÇÃO DE QUESTÕES
+
+Problema atual:
+
+As mesmas questões aparecem diversas vezes.
+
+Mesmo criando novos simulados.
+
+Isso reduz o valor da plataforma e prejudica a aprendizagem.
+
+────────────────────────────
+
+CORREÇÃO OBRIGATÓRIA
+
+Implementar histórico de questões respondidas.
+
+Salvar:
+
+* ID da questão
+* Data
+* Resultado
+* Simulado
+
+Ao gerar um novo simulado:
+
+Priorizar questões nunca utilizadas pelo aluno.
+
+────────────────────────────
+
+ORDEM DE PRIORIDADE
+
+1. Questões nunca vistas
+
+2. Questões vistas há muito tempo
+
+3. Questões já respondidas
+
+────────────────────────────
+
+PROIBIÇÃO
+
+Não repetir a mesma questão em simulados consecutivos.
+
+Não repetir questões dentro do mesmo simulado.
+
+Não repetir perguntas apenas trocando a ordem das alternativas.
+
+────────────────────────────
+
+BANCO DE QUESTÕES
+
+Cada questão deve possuir:
+
+question_id
+
+subject
+
+topic
+
+difficulty
+
+level
+
+question_text
+
+alternatives
+
+correct_answer
+
+official_explanation
+
+used_count
+
+last_used_date
+
+────────────────────────────
+
+LÓGICA DE SELEÇÃO
+
+Ao criar um simulado:
+
+1. Ler quantidade escolhida pelo aluno
+
+2. Filtrar questões compatíveis
+
+3. Remover questões recentemente utilizadas
+
+4. Remover duplicadas
+
+5. Gerar exatamente a quantidade solicitada
+
+6. Embaralhar a ordem
+
+7. Exibir o simulado
+
+────────────────────────────
+
+VALIDAÇÃO FINAL
+
+Antes de exibir:
+
+Verificar:
+
+* Quantidade correta
+* Questões únicas
+* Sem duplicidade
+* Sem repetição recente
+
+Se o aluno pediu 30 questões:
+
+Resultado esperado:
+
+30 questões únicas.
+
+────────────────────────────
+
+OBJETIVO FINAL
+
+Garantir que cada novo simulado seja uma experiência diferente.
+
+O aluno deve sentir que está realizando provas inéditas, com variedade de temas, sem repetições e com a quantidade exata de questões selecionada.
+
+A plataforma deve se comportar como um sistema profissional de preparação para o Encceja e não como um gerador simples de perguntas repetidas.
