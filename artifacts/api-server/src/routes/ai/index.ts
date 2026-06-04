@@ -29,7 +29,8 @@ type MissionQuestion = {
 
 type MissionData = {
   questionIds: number[];
-  currentIndex: number; // which question is currently active (0-indexed)
+  currentIndex: number;       // which question is currently active (0-indexed)
+  waitingNextConfirm?: boolean; // true after explanation — waiting for student to ask for next Q
 };
 
 // ─── Curriculum by room keywords ─────────────────────────────────────────────
@@ -113,6 +114,22 @@ function extractAnswerLetter(text: string): string | null {
   const m3 = t.match(/(?:ACHO(?:\s+QUE)?(?:\s+[ÉE])?|ESCOLHO|MARCO|MINHA\s+RESPOSTA(?:\s+[ÉE])?|[ÉE])\s+([ABCDE])\b/);
   if (m3) return m3[1];
   return null;
+}
+
+/**
+ * Returns true if the student's message is an affirmative confirmation
+ * (used to detect "yes, send me the next question").
+ */
+function isConfirmation(text: string): boolean {
+  const t = text
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, ""); // strip diacritics for robust matching
+  return (
+    /\b(sim|ok|vai|vamos|pode|claro|bora|proxima|proximo|continua|continuar|pronto|quero|manda|beleza|vou|avanca|avancar)\b/.test(t) ||
+    /^s[!?.]*$/.test(t) // "s", "s!" — shorthand for "sim"
+  );
 }
 
 /** Returns true if the student message is asking to start the daily mission. */
@@ -270,10 +287,11 @@ NUNCA combine apresentação + questão + correção na mesma resposta.
 SEMPRE termine sua mensagem e aguarde o aluno responder antes de continuar.
 
 SEQUÊNCIA DA MISSÃO DO DIA:
-Passo 1 — Apresente o tema em 2-3 linhas motivadoras. O sistema exibirá a questão automaticamente. PARE.
-Passo 2 — Após resposta do aluno: explique o conteúdo (o sistema já exibiu ✅/❌ para o aluno). O sistema exibirá a próxima questão. PARE.
-Passo 3 — Após resposta do aluno à Q2: explique. O sistema exibirá a próxima questão (se houver). PARE.
-Passo 4 — Após a última questão: explique + resuma o aprendizado em 3 bullet points. Parabenize.
+Passo 1 — Apresente o tema em 2-3 linhas motivadoras. O sistema exibirá a 1ª questão automaticamente. PARE.
+Passo 2 — Após resposta do aluno: explique o conteúdo (o sistema já exibiu ✅/❌). Ao final SEMPRE pergunte: "Vamos para a próxima questão? 😊". PARE e aguarde.
+Passo 3 — Quando o aluno confirmar ("sim", "vamos", "ok" etc.): diga algo motivador em 1 linha. O sistema exibirá a próxima questão. PARE.
+Passo 4 — Repita Passo 2 e 3 para cada questão.
+Passo 5 — Após a última questão: explique + resuma o aprendizado em 3 bullet points. Parabenize. NÃO pergunte sobre próxima questão.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ⚠️ PAPEL DO PROFESSOR IA NA CORREÇÃO
@@ -511,6 +529,46 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     let enrichedContent = content.trim();
     const currentMission = updatedMissionData ?? missionData;
 
+    // ── Confirmation check — student asked for next question ───────────────
+    // After the AI explains an answer, waitingNextConfirm = true.
+    // Only when the student confirms ("sim", "vamos", "ok", etc.) do we emit the next question.
+    let waitingConfirmHandled = false;
+
+    if (
+      !triggeringMission &&
+      currentMission?.waitingNextConfirm === true &&
+      missionQuestions.length > 0
+    ) {
+      waitingConfirmHandled = true;
+      const nextIndex = currentMission.currentIndex; // already advanced during validation
+
+      if (isConfirmation(content) && nextIndex < missionQuestions.length) {
+        // Student confirmed → schedule next question for SSE emission
+        questionToEmit = {
+          id: missionQuestions[nextIndex].id,
+          statement: missionQuestions[nextIndex].statement,
+          alternatives: missionQuestions[nextIndex].alternatives,
+          questionIndex: nextIndex + 1,
+          questionTotal: missionQuestions.length,
+        };
+        // Clear the confirmation gate
+        updatedMissionData = { ...currentMission, waitingNextConfirm: false };
+        await db.update(conversations)
+          .set({ metadata: updatedMissionData })
+          .where(eq(conversations.id, convId));
+
+        enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
+O aluno confirmou que quer continuar para a próxima questão.
+O sistema exibirá a Questão ${nextIndex + 1} de ${missionQuestions.length} automaticamente após sua mensagem.
+Diga algo curto e motivador em 1 linha, como "Ótimo! Vamos lá!" ou "Perfeito! Questão ${nextIndex + 1} chegando!".
+NÃO escreva o enunciado, NÃO liste alternativas.
+[FIM DA INSTRUÇÃO]
+
+Mensagem do aluno: ${content.trim()}`;
+      }
+      // else: student asked something else — AI responds naturally, waitingNextConfirm stays
+    }
+
     // Inject mission-start instructions: AI presents only a theme intro, never the question
     if (triggeringMission && missionQuestions.length > 0) {
       enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
@@ -538,6 +596,7 @@ Mensagem do aluno: ${content.trim()}`;
     } | null = null;
 
     if (
+      !waitingConfirmHandled &&
       missionQuestions.length > 0 &&
       currentMission &&
       currentMission.currentIndex < missionQuestions.length &&
@@ -548,9 +607,14 @@ Mensagem do aluno: ${content.trim()}`;
         const currentQ = missionQuestions[currentMission.currentIndex];
         const isCorrect = letter === currentQ.correctKey;
 
-        // Advance mission index FIRST so we can reference the next question
+        // Advance mission index and set waitingNextConfirm = true (if not last question)
         const newIndex = currentMission.currentIndex + 1;
-        updatedMissionData = { ...currentMission, currentIndex: newIndex };
+        const hasNextQuestion = newIndex < missionQuestions.length;
+        updatedMissionData = {
+          ...currentMission,
+          currentIndex: newIndex,
+          waitingNextConfirm: hasNextQuestion, // gate next question behind student confirmation
+        };
         await db.update(conversations)
           .set({ metadata: updatedMissionData })
           .where(eq(conversations.id, convId));
@@ -564,24 +628,15 @@ Mensagem do aluno: ${content.trim()}`;
           questionTotal: missionQuestions.length,
         };
 
-        // If there's a next question, schedule it for SSE emit AFTER AI explanation
-        if (newIndex < missionQuestions.length) {
-          questionToEmit = {
-            id: missionQuestions[newIndex].id,
-            statement: missionQuestions[newIndex].statement,
-            alternatives: missionQuestions[newIndex].alternatives,
-            questionIndex: newIndex + 1,
-            questionTotal: missionQuestions.length,
-          };
-        }
+        // questionToEmit is intentionally NOT set here.
+        // The next question is only emitted after the student confirms ("sim", "vamos", etc.)
 
         req.log.info(
           { questionId: currentQ.id, selected: letter, correct: currentQ.correctKey, isCorrect },
           "answer-validation",
         );
 
-        // AI task: ONLY explain. It must never write the question or state correct/incorrect.
-        const hasNextQuestion = newIndex < missionQuestions.length;
+        // AI task: explain the answer, then ask if student wants the next question
         enrichedContent = `[INSTRUÇÃO DE EXPLICAÇÃO — NÃO EXIBIR]
 Questão ${currentMission.currentIndex + 1} de ${missionQuestions.length} respondida.
 Resposta do aluno: Alternativa ${letter}
@@ -594,10 +649,11 @@ COMO RESPONDER AGORA:
     ? `"Exato! A alternativa ${currentQ.correctKey} está correta porque..." (reforce o conceito)`
     : `"A alternativa correta é ${currentQ.correctKey} porque..." (explique sem dizer "você errou")`}
 - Use a explicação oficial, enriqueça com contexto ENCCEJA
+- Mantenha a explicação em 3-4 linhas
 - ${hasNextQuestion
-    ? `O sistema exibirá a Questão ${newIndex + 1} automaticamente após sua mensagem — NÃO a escreva.`
-    : `Esta foi a ÚLTIMA questão. Faça um resumo do aprendizado em 3 bullet points. Parabenize o aluno.`}
-- Mantenha a resposta em 3-4 linhas
+    ? `Ao FINAL da explicação, pergunte: "Vamos para a próxima questão? 😊"
+- NÃO exiba a próxima questão — aguarde a confirmação do aluno`
+    : `Esta foi a ÚLTIMA questão. Após a explicação, faça um resumo do aprendizado em 3 bullet points e parabenize o aluno. NÃO pergunte sobre próxima questão.`}
 [FIM DA INSTRUÇÃO]
 
 Mensagem do aluno: ${content.trim()}`;
