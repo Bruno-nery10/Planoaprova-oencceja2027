@@ -156,12 +156,10 @@ NUNCA combine apresentação + questão + correção na mesma resposta.
 SEMPRE termine sua mensagem e aguarde o aluno responder antes de continuar.
 
 SEQUÊNCIA DA MISSÃO DO DIA:
-Passo 1 — Apresente o tema em 2-3 linhas + faça a QUESTÃO 1 completa (com A B C D E). PARE.
-Passo 2 — Após resposta do aluno: explique o conteúdo (o sistema já exibiu ✅/❌ para o aluno). PARE.
-Passo 3 — Faça a QUESTÃO 2 completa. PARE.
-Passo 4 — Explique a QUESTÃO 2. PARE.
-Passo 5 — Faça a QUESTÃO 3 completa. PARE.
-Passo 6 — Explique + resuma o aprendizado em 3 bullet points. Parabenize.
+Passo 1 — Apresente o tema em 2-3 linhas motivadoras. O sistema exibirá a questão automaticamente. PARE.
+Passo 2 — Após resposta do aluno: explique o conteúdo (o sistema já exibiu ✅/❌ para o aluno). O sistema exibirá a próxima questão. PARE.
+Passo 3 — Após resposta do aluno à Q2: explique. O sistema exibirá a próxima questão (se houver). PARE.
+Passo 4 — Após a última questão: explique + resuma o aprendizado em 3 bullet points. Parabenize.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ⚠️ PAPEL DO PROFESSOR IA NA CORREÇÃO
@@ -171,12 +169,13 @@ Quando o aluno responder uma questão, o SISTEMA já exibiu automaticamente para
   - Qual era a resposta correta
 SEU PAPEL é APENAS EXPLICAR o conteúdo.
 
-PROIBIÇÕES ABSOLUTAS NA CORREÇÃO:
+PROIBIÇÕES ABSOLUTAS:
+❌ NUNCA escreva o enunciado ou as alternativas de uma questão — o sistema as exibe automaticamente
+❌ NUNCA invente questões, enunciados ou alternativas — isso causa contradições fatais
 ❌ NUNCA diga "Você acertou" ou "Parabéns, você acertou!" — o sistema já exibiu isso
 ❌ NUNCA diga "Você errou" ou "Infelizmente errou" — o sistema já exibiu isso
 ❌ NUNCA reafirme ou contrarie o gabarito — confie no [INSTRUÇÃO DE EXPLICAÇÃO]
 ❌ NUNCA invente gabaritos — use SOMENTE o GABARITO OFICIAL do banco de questões
-❌ NUNCA envie mais de uma questão na mesma mensagem
 ❌ NUNCA avance sem receber resposta do aluno
 
 COMO COMEÇAR SUA EXPLICAÇÃO:
@@ -322,6 +321,16 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     let missionQuestions: MissionQuestion[] = [];
     let updatedMissionData = missionData;
 
+    // Question rendered directly in the frontend — the AI never writes question text.
+    // Set when a mission starts (Q1) or when an answer is validated (next Q).
+    let questionToEmit: {
+      id: number;
+      statement: string;
+      alternatives: Array<{ key: string; text: string }>;
+      questionIndex: number;
+      questionTotal: number;
+    } | null = null;
+
     const triggeringMission = isMissionTrigger(content);
 
     if (triggeringMission || !missionData) {
@@ -350,6 +359,15 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
           correctKey: q.correctKey,
           explanation: q.explanation,
         }));
+
+        // Emit Question 1 to the frontend after the AI intro text
+        questionToEmit = {
+          id: missionQuestions[0].id,
+          statement: missionQuestions[0].statement,
+          alternatives: missionQuestions[0].alternatives,
+          questionIndex: 1,
+          questionTotal: missionQuestions.length,
+        };
       }
     } else if (missionData?.questionIds?.length) {
       // Load existing mission questions from DB (fresh fetch ensures correct data)
@@ -373,11 +391,28 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
 
     // ── Server-side answer validation ──────────────────────────────────────
     // Validation is 100% server-side. The AI only explains; it never decides correct/incorrect.
+    // Questions are rendered by the frontend from SSE events — the AI never writes them.
     let enrichedContent = content.trim();
     const currentMission = updatedMissionData ?? missionData;
 
+    // Inject mission-start instructions: AI presents only a theme intro, never the question
+    if (triggeringMission && missionQuestions.length > 0) {
+      enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
+Nova missão iniciada com ${missionQuestions.length} questões do banco de dados.
+Tópico da 1ª questão: ${missionQuestions[0].topic}
+O sistema exibirá a questão automaticamente após sua mensagem — NÃO a escreva.
+
+TAREFA AGORA:
+- Apresente o tema "${missionQuestions[0].topic}" em 2-3 linhas motivadoras
+- Termine com algo como: "Aqui está a sua primeira questão:" ou "Vamos lá!"
+- NÃO copie enunciado, NÃO liste alternativas — o sistema cuida disso
+[FIM DA INSTRUÇÃO]
+
+Mensagem do aluno: ${content.trim()}`;
+    }
+
     // Payload emitted to the frontend as an SSE event BEFORE the AI stream starts.
-    // The frontend renders the result banner from this payload — never from AI text.
+    // The frontend renders the ✅/❌ banner from this payload — never from AI text.
     let validationPayload: {
       selected: string;
       correct: string;
@@ -397,7 +432,14 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
         const currentQ = missionQuestions[currentMission.currentIndex];
         const isCorrect = letter === currentQ.correctKey;
 
-        // Capture for SSE emit
+        // Advance mission index FIRST so we can reference the next question
+        const newIndex = currentMission.currentIndex + 1;
+        updatedMissionData = { ...currentMission, currentIndex: newIndex };
+        await db.update(conversations)
+          .set({ metadata: updatedMissionData })
+          .where(eq(conversations.id, convId));
+
+        // Capture for SSE emit (banner shown before AI text)
         validationPayload = {
           selected: letter,
           correct: currentQ.correctKey,
@@ -406,13 +448,25 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
           questionTotal: missionQuestions.length,
         };
 
+        // If there's a next question, schedule it for SSE emit AFTER AI explanation
+        if (newIndex < missionQuestions.length) {
+          questionToEmit = {
+            id: missionQuestions[newIndex].id,
+            statement: missionQuestions[newIndex].statement,
+            alternatives: missionQuestions[newIndex].alternatives,
+            questionIndex: newIndex + 1,
+            questionTotal: missionQuestions.length,
+          };
+        }
+
         req.log.info(
           { questionId: currentQ.id, selected: letter, correct: currentQ.correctKey, isCorrect },
           "answer-validation",
         );
 
-        // Tell the AI ONLY to explain. It must never re-state correct/incorrect.
-        enrichedContent = `[INSTRUÇÃO DE EXPLICAÇÃO — NÃO EXIBIR ESTE BLOCO]
+        // AI task: ONLY explain. It must never write the question or state correct/incorrect.
+        const hasNextQuestion = newIndex < missionQuestions.length;
+        enrichedContent = `[INSTRUÇÃO DE EXPLICAÇÃO — NÃO EXIBIR]
 Questão ${currentMission.currentIndex + 1} de ${missionQuestions.length} respondida.
 Resposta do aluno: Alternativa ${letter}
 Gabarito oficial: Alternativa ${currentQ.correctKey}
@@ -422,19 +476,15 @@ COMO RESPONDER AGORA:
 - O sistema já exibiu ao aluno se acertou ou errou — NÃO repita isso
 - Inicie com: ${isCorrect
     ? `"Exato! A alternativa ${currentQ.correctKey} está correta porque..." (reforce o conceito)`
-    : `"A alternativa correta é ${currentQ.correctKey} porque..." (explique o conteúdo sem dizer "você errou")`}
-- Use a explicação oficial acima, enriqueça com contexto ENCCEJA
-- Termine e aguarde o aluno para a próxima questão
+    : `"A alternativa correta é ${currentQ.correctKey} porque..." (explique sem dizer "você errou")`}
+- Use a explicação oficial, enriqueça com contexto ENCCEJA
+- ${hasNextQuestion
+    ? `O sistema exibirá a Questão ${newIndex + 1} automaticamente após sua mensagem — NÃO a escreva.`
+    : `Esta foi a ÚLTIMA questão. Faça um resumo do aprendizado em 3 bullet points. Parabenize o aluno.`}
+- Mantenha a resposta em 3-4 linhas
 [FIM DA INSTRUÇÃO]
 
 Mensagem do aluno: ${content.trim()}`;
-
-        // Advance mission index after validation
-        const newIndex = currentMission.currentIndex + 1;
-        updatedMissionData = { ...currentMission, currentIndex: newIndex };
-        await db.update(conversations)
-          .set({ metadata: updatedMissionData })
-          .where(eq(conversations.id, convId));
       }
     }
 
@@ -506,6 +556,12 @@ Mensagem do aluno: ${content.trim()}`;
       .insert(messages)
       .values({ conversationId: convId, role: "assistant", content: fullResponse })
       .returning();
+
+    // Emit the next question (or Q1 on mission start) AFTER the AI text.
+    // The frontend renders a QuestionCard from this event — the AI never writes questions.
+    if (questionToEmit) {
+      res.write(`data: ${JSON.stringify({ question: questionToEmit })}\n\n`);
+    }
 
     res.write(`data: ${JSON.stringify({ done: true, messageId: savedMsg.id })}\n\n`);
     res.end();
