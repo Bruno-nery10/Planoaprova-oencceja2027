@@ -42,59 +42,38 @@ type AudioState = "idle" | "loading" | "playing";
 
 // ─── QuestionCard ──────────────────────────────────────────────────────────
 
-function QuestionCard({
-  msg,
-  onAnswer,
-  answered,
-}: {
-  msg: QuestionMessage;
-  onAnswer: (letter: string) => void;
-  answered: boolean;
-}) {
+function QuestionCard({ msg }: { msg: QuestionMessage }) {
   return (
     <div className="flex gap-3">
       <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-1">
         <GraduationCap className="w-4 h-4" />
       </div>
-      <div className="flex-1 max-w-[90%] bg-white border border-border rounded-2xl rounded-tl-sm shadow-sm overflow-hidden">
+      <div className="flex-1 max-w-[92%] bg-white border border-primary/20 rounded-2xl rounded-tl-sm shadow-sm overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-2 bg-primary/5 border-b">
-          <span className="text-[11px] font-semibold text-primary uppercase tracking-wide">
-            Questão {msg.questionIndex} de {msg.questionTotal}
+        <div className="px-4 py-2.5 bg-primary/5 border-b border-primary/15 flex items-center gap-2">
+          <span className="text-[11px] font-bold text-primary uppercase tracking-wider">
+            📝 Questão {msg.questionIndex} de {msg.questionTotal}
           </span>
         </div>
 
         {/* Statement */}
-        <div className="px-4 pt-3 pb-2">
-          <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">{msg.statement}</p>
+        <div className="px-4 pt-3.5 pb-3">
+          <p className="text-sm text-foreground leading-relaxed">{msg.statement}</p>
         </div>
 
-        {/* Alternatives */}
+        {/* Alternatives — displayed as plain text, not clickable */}
         <div className="px-4 pb-4 space-y-2">
           {msg.alternatives.map(alt => (
-            <button
-              key={alt.key}
-              disabled={answered}
-              onClick={() => onAnswer(alt.key)}
-              className={`w-full text-left flex gap-3 items-start px-3 py-2.5 rounded-xl border text-sm transition-all
-                ${answered
-                  ? "opacity-60 cursor-default border-border bg-muted/30"
-                  : "hover:border-primary/60 hover:bg-primary/5 border-border bg-background cursor-pointer active:scale-[0.99]"
-                }`}
-            >
-              <span className="w-6 h-6 rounded-full border-2 border-current flex items-center justify-center shrink-0 mt-0.5 font-bold text-[11px] text-primary/70">
-                {alt.key}
-              </span>
-              <span className="leading-relaxed text-foreground">{alt.text}</span>
-            </button>
+            <div key={alt.key} className="flex gap-2.5 items-start">
+              <span className="font-bold text-primary text-sm w-6 shrink-0 mt-0.5">{alt.key})</span>
+              <span className="text-sm text-foreground/90 leading-snug">{alt.text}</span>
+            </div>
           ))}
         </div>
 
-        {!answered && (
-          <p className="px-4 pb-3 text-[10px] text-muted-foreground">
-            Clique em uma alternativa ou digite sua resposta abaixo
-          </p>
-        )}
+        <div className="px-4 pb-3 border-t border-dashed border-border/50 pt-2.5">
+          <p className="text-[11px] text-muted-foreground italic">✏️ Digite a letra da sua resposta abaixo</p>
+        </div>
       </div>
     </div>
   );
@@ -296,8 +275,6 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
   const [isTyping, setIsTyping] = useState(false);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [audioStates, setAudioStates] = useState<Record<number, AudioState>>({});
-  // Tracks which question cards have been answered in this session
-  const [answeredQuestions, setAnsweredQuestions] = useState<Set<number>>(new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -488,14 +465,19 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
                 content: fullContent,
                 createdAt: new Date().toISOString(),
               };
-              // Always: AI message first, question card second
-              setMessages(prev => {
-                const next = [...prev, assistantMsg];
-                if (pendingQuestion) next.push(pendingQuestion);
-                return next;
-              });
+              // Capture question NOW before clearing — fixes closure bug where
+              // pendingQuestion = null would run before React's updater executes.
+              const questionToShow = pendingQuestion;
               pendingQuestion = null;
               setStreamContent("");
+              // AI message appears immediately
+              setMessages(prev => [...prev, assistantMsg]);
+              // Question card appears 2 seconds later — natural pacing, student reads first
+              if (questionToShow) {
+                setTimeout(() => {
+                  setMessages(prev => [...prev, questionToShow]);
+                }, 2000);
+              }
             }
           } catch {}
         }
@@ -519,13 +501,6 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
     }
   }, [conversationId, streaming, stopAudio]);
 
-  // When user clicks an alternative in QuestionCard
-  const handleAlternativeClick = useCallback((questionMsgId: number, letter: string) => {
-    if (streaming) return;
-    setAnsweredQuestions(prev => new Set(prev).add(questionMsgId));
-    sendMessage(letter);
-  }, [streaming, sendMessage]);
-
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -538,7 +513,6 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
     stopAudio();
     setMessages([]);
     setAudioStates({});
-    setAnsweredQuestions(new Set());
   };
 
   if (isLoading) {
@@ -620,14 +594,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
                 return <ValidationBubble key={msg.id} msg={msg} />;
               }
               if (msg.role === "question") {
-                return (
-                  <QuestionCard
-                    key={msg.id}
-                    msg={msg}
-                    answered={answeredQuestions.has(msg.id)}
-                    onAnswer={letter => handleAlternativeClick(msg.id, letter)}
-                  />
-                );
+                return <QuestionCard key={msg.id} msg={msg} />;
               }
               return (
                 <MessageBubble
