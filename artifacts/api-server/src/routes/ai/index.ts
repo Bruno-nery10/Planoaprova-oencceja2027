@@ -29,8 +29,22 @@ type MissionQuestion = {
 
 type MissionData = {
   questionIds: number[];
-  currentIndex: number;       // which question is currently active (0-indexed)
+  currentIndex: number;         // which question is currently active (0-indexed)
   waitingNextConfirm?: boolean; // true after explanation — waiting for student to ask for next Q
+  score: number;                // accumulated points (10 per correct answer)
+  correctCount: number;         // how many correct answers so far
+  wrongQuestionIds: number[];   // IDs of incorrectly answered questions (for the report)
+};
+
+type ReportPayload = {
+  totalQuestions: number;
+  answered: number;
+  correctCount: number;
+  wrongCount: number;
+  score: number;
+  maxScore: number;
+  grade: number;
+  wrongQuestions: Array<{ topic: string; statement: string; correctKey: string; explanation: string }>;
 };
 
 // ─── Curriculum by room keywords ─────────────────────────────────────────────
@@ -130,6 +144,44 @@ function isConfirmation(text: string): boolean {
     /\b(sim|ok|vai|vamos|pode|claro|bora|proxima|proximo|continua|continuar|pronto|quero|manda|beleza|vou|avanca|avancar)\b/.test(t) ||
     /^s[!?.]*$/.test(t) // "s", "s!" — shorthand for "sim"
   );
+}
+
+/** Returns true if the student wants to end the mission and see the report. */
+function isEndTrigger(text: string): boolean {
+  const t = text
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  return /\b(encerrar|encerra|finalizar|finaliza|terminar|termina|relatorio|ver relatorio|acabou|fim da missao|parar missao)\b/.test(t);
+}
+
+/** Generates the mission report payload from current state. */
+function generateReport(data: MissionData, questions: MissionQuestion[]): ReportPayload {
+  const answered = data.currentIndex;
+  const correctCount = data.correctCount ?? 0;
+  const score = data.score ?? 0;
+  const maxScore = answered * 10;
+  const grade = answered > 0 ? parseFloat(((correctCount / answered) * 10).toFixed(1)) : 0;
+  const wrongIds = new Set(data.wrongQuestionIds ?? []);
+  const wrongQuestions = questions
+    .filter(q => wrongIds.has(q.id))
+    .map(q => ({
+      topic: q.topic,
+      statement: q.statement,
+      correctKey: q.correctKey,
+      explanation: q.explanation,
+    }));
+  return {
+    totalQuestions: data.questionIds.length,
+    answered,
+    correctCount,
+    wrongCount: wrongIds.size,
+    score,
+    maxScore,
+    grade,
+    wrongQuestions,
+  };
 }
 
 /** Returns true if the student message is asking to start the daily mission. */
@@ -478,10 +530,16 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
       const unanswered = allRoomQuestions.filter(q => !answeredIds.has(q.id));
       const answered = allRoomQuestions.filter(q => answeredIds.has(q.id));
       const pool = [...shuffleArray(unanswered), ...shuffleArray(answered)];
-      const picked = pool.slice(0, 3);
+      const picked = pool.slice(0, 10);
 
       if (picked.length > 0) {
-        updatedMissionData = { questionIds: picked.map(q => q.id), currentIndex: 0 };
+        updatedMissionData = {
+          questionIds: picked.map(q => q.id),
+          currentIndex: 0,
+          score: 0,
+          correctCount: 0,
+          wrongQuestionIds: [],
+        };
         await db.update(conversations)
           .set({ metadata: updatedMissionData })
           .where(eq(conversations.id, convId));
@@ -529,12 +587,36 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     let enrichedContent = content.trim();
     const currentMission = updatedMissionData ?? missionData;
 
+    // reportToEmit is emitted as an SSE event AFTER the AI stream — triggers the ReportCard in the frontend.
+    let reportToEmit: ReportPayload | null = null;
+
+    // ── End trigger: student wants to stop and see their report ────────────
+    const isEnd = (
+      !triggeringMission &&
+      isEndTrigger(content) &&
+      !!currentMission &&
+      currentMission.currentIndex > 0 &&
+      missionQuestions.length > 0
+    );
+    if (isEnd) {
+      reportToEmit = generateReport(currentMission, missionQuestions);
+      enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
+O aluno encerrou a missão voluntariamente após ${currentMission.currentIndex} questão(ões).
+Pontuação atual: ${currentMission.score ?? 0}/${currentMission.questionIds.length * 10} pontos (${currentMission.correctCount ?? 0} acertos).
+O sistema exibirá o relatório completo automaticamente após sua mensagem.
+Diga uma despedida motivadora em 2-3 linhas. Mencione a pontuação. Encoraje o aluno a continuar estudando.
+[FIM DA INSTRUÇÃO]
+
+Mensagem do aluno: ${content.trim()}`;
+    }
+
     // ── Confirmation check — student asked for next question ───────────────
     // After the AI explains an answer, waitingNextConfirm = true.
     // Only when the student confirms ("sim", "vamos", "ok", etc.) do we emit the next question.
     let waitingConfirmHandled = false;
 
     if (
+      !isEnd &&
       !triggeringMission &&
       currentMission?.waitingNextConfirm === true &&
       missionQuestions.length > 0
@@ -596,6 +678,7 @@ Mensagem do aluno: ${content.trim()}`;
     } | null = null;
 
     if (
+      !isEnd &&
       !waitingConfirmHandled &&
       missionQuestions.length > 0 &&
       currentMission &&
@@ -607,13 +690,23 @@ Mensagem do aluno: ${content.trim()}`;
         const currentQ = missionQuestions[currentMission.currentIndex];
         const isCorrect = letter === currentQ.correctKey;
 
-        // Advance mission index and set waitingNextConfirm = true (if not last question)
+        // Track score (+10 per correct answer)
+        const newScore = (currentMission.score ?? 0) + (isCorrect ? 10 : 0);
+        const newCorrectCount = (currentMission.correctCount ?? 0) + (isCorrect ? 1 : 0);
+        const newWrongQuestionIds = isCorrect
+          ? (currentMission.wrongQuestionIds ?? [])
+          : [...(currentMission.wrongQuestionIds ?? []), currentQ.id];
+
+        // Advance mission index; gate next question behind student confirmation
         const newIndex = currentMission.currentIndex + 1;
         const hasNextQuestion = newIndex < missionQuestions.length;
         updatedMissionData = {
           ...currentMission,
           currentIndex: newIndex,
-          waitingNextConfirm: hasNextQuestion, // gate next question behind student confirmation
+          waitingNextConfirm: hasNextQuestion,
+          score: newScore,
+          correctCount: newCorrectCount,
+          wrongQuestionIds: newWrongQuestionIds,
         };
         await db.update(conversations)
           .set({ metadata: updatedMissionData })
@@ -628,32 +721,38 @@ Mensagem do aluno: ${content.trim()}`;
           questionTotal: missionQuestions.length,
         };
 
-        // questionToEmit is intentionally NOT set here.
-        // The next question is only emitted after the student confirms ("sim", "vamos", etc.)
+        // If all questions answered, generate the final report for SSE emission after AI text
+        if (!hasNextQuestion) {
+          reportToEmit = generateReport(updatedMissionData, missionQuestions);
+        }
 
         req.log.info(
-          { questionId: currentQ.id, selected: letter, correct: currentQ.correctKey, isCorrect },
+          { questionId: currentQ.id, selected: letter, correct: currentQ.correctKey, isCorrect, newScore },
           "answer-validation",
         );
 
-        // AI task: explain the answer, then ask if student wants the next question
+        const maxScore = missionQuestions.length * 10;
+        const grade = parseFloat(((newCorrectCount / missionQuestions.length) * 10).toFixed(1));
+
         enrichedContent = `[INSTRUÇÃO DE EXPLICAÇÃO — NÃO EXIBIR]
 Questão ${currentMission.currentIndex + 1} de ${missionQuestions.length} respondida.
 Resposta do aluno: Alternativa ${letter}
 Gabarito oficial: Alternativa ${currentQ.correctKey}
 Explicação oficial: ${currentQ.explanation}
+Pontuação acumulada: ${newScore}/${maxScore} pts (${newCorrectCount} acertos em ${newIndex} questões)
 
 COMO RESPONDER AGORA:
 - O sistema já exibiu ao aluno se acertou ou errou — NÃO repita isso
 - Inicie com: ${isCorrect
-    ? `"Exato! A alternativa ${currentQ.correctKey} está correta porque..." (reforce o conceito)`
-    : `"A alternativa correta é ${currentQ.correctKey} porque..." (explique sem dizer "você errou")`}
+    ? `"Parabéns! 🎉 +10 pontos! Sua pontuação é ${newScore}/${maxScore}." — depois explique por que ${currentQ.correctKey} está correta`
+    : `"A alternativa correta é ${currentQ.correctKey} porque..." — explique sem dizer "você errou"`}
 - Use a explicação oficial, enriqueça com contexto ENCCEJA
 - Mantenha a explicação em 3-4 linhas
 - ${hasNextQuestion
-    ? `Ao FINAL da explicação, pergunte: "Vamos para a próxima questão? 😊"
-- NÃO exiba a próxima questão — aguarde a confirmação do aluno`
-    : `Esta foi a ÚLTIMA questão. Após a explicação, faça um resumo do aprendizado em 3 bullet points e parabenize o aluno. NÃO pergunte sobre próxima questão.`}
+    ? `Ao FINAL pergunte: "Vamos para a próxima questão? 😊"
+- NÃO exiba a próxima questão — aguarde a confirmação`
+    : `Esta foi a ÚLTIMA questão! O sistema exibirá o relatório completo automaticamente.
+Parabenize em 1-2 linhas. Mencione: nota ${grade}/10.0, ${newCorrectCount} acertos de ${missionQuestions.length}. NÃO pergunte sobre próxima questão.`}
 [FIM DA INSTRUÇÃO]
 
 Mensagem do aluno: ${content.trim()}`;
@@ -733,6 +832,12 @@ Mensagem do aluno: ${content.trim()}`;
     // The frontend renders a QuestionCard from this event — the AI never writes questions.
     if (questionToEmit) {
       res.write(`data: ${JSON.stringify({ question: questionToEmit })}\n\n`);
+    }
+
+    // Emit the final report after all questions are answered (or on manual end trigger).
+    // The frontend renders a ReportCard from this event.
+    if (reportToEmit) {
+      res.write(`data: ${JSON.stringify({ report: reportToEmit })}\n\n`);
     }
 
     res.write(`data: ${JSON.stringify({ done: true, messageId: savedMsg.id })}\n\n`);
