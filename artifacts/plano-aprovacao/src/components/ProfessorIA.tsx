@@ -1,19 +1,87 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Send, RotateCcw, ChevronDown, Loader2, GraduationCap, Volume2, VolumeX, Square } from "lucide-react";
+import { Send, RotateCcw, ChevronDown, Loader2, GraduationCap, Volume2, VolumeX, Square, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGetOrCreateAiConversation } from "@workspace/api-client-react";
 
-interface Message {
+// ─── Message types ─────────────────────────────────────────────────────────
+
+interface ChatMessage {
   id: number;
   role: "user" | "assistant";
   content: string;
   createdAt: string;
 }
 
+interface ValidationMessage {
+  id: number;
+  role: "validation";
+  selected: string;
+  correct: string;
+  isCorrect: boolean;
+  questionIndex: number;
+  questionTotal: number;
+  createdAt: string;
+}
+
+type Message = ChatMessage | ValidationMessage;
+
 type AudioState = "idle" | "loading" | "playing";
+
+// ─── ValidationBubble ──────────────────────────────────────────────────────
+
+function ValidationBubble({ msg }: { msg: ValidationMessage }) {
+  const correct = msg.isCorrect;
+  return (
+    <div className="flex gap-3">
+      <div
+        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-1 ${
+          correct ? "bg-emerald-100 text-emerald-600" : "bg-red-100 text-red-600"
+        }`}
+      >
+        {correct
+          ? <CheckCircle2 className="w-4 h-4" />
+          : <XCircle className="w-4 h-4" />}
+      </div>
+      <div
+        className={`rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed border ${
+          correct
+            ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+            : "bg-red-50 border-red-200 text-red-900"
+        }`}
+      >
+        <p className="font-bold mb-1.5">
+          {correct ? "✅ Você acertou!" : "❌ Você errou."}
+        </p>
+        <div className="flex gap-4 text-xs font-medium">
+          <span>
+            Sua resposta:{" "}
+            <span
+              className={`inline-flex items-center justify-center w-5 h-5 rounded-full font-bold text-white text-[11px] ${
+                correct ? "bg-emerald-500" : "bg-red-400"
+              }`}
+            >
+              {msg.selected}
+            </span>
+          </span>
+          <span>
+            Gabarito oficial:{" "}
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full font-bold text-white text-[11px] bg-emerald-500">
+              {msg.correct}
+            </span>
+          </span>
+        </div>
+        <p className="text-[10px] text-current/50 mt-1.5 opacity-60">
+          Questão {msg.questionIndex} de {msg.questionTotal}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ─── AudioButton ───────────────────────────────────────────────────────────
 
 function AudioButton({
   state,
@@ -57,6 +125,8 @@ function AudioButton({
   );
 }
 
+// ─── MessageBubble ─────────────────────────────────────────────────────────
+
 function formatContent(text: string) {
   return text.split("\n").map((line, i) => {
     const formatted = line.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
@@ -76,7 +146,7 @@ function MessageBubble({
   onPlayAudio,
   onStopAudio,
 }: {
-  msg: Message;
+  msg: ChatMessage;
   audioState?: AudioState;
   onPlayAudio?: () => void;
   onStopAudio?: () => void;
@@ -116,6 +186,8 @@ function MessageBubble({
   );
 }
 
+// ─── TypingIndicator / StreamingBubble ─────────────────────────────────────
+
 function TypingIndicator() {
   return (
     <div className="flex gap-3">
@@ -149,12 +221,16 @@ function StreamingBubble({ content }: { content: string }) {
   );
 }
 
+// ─── Constants ─────────────────────────────────────────────────────────────
+
 const QUICK_PROMPTS = [
   "📚 Iniciar Missão do Dia",
   "❓ Me faça uma questão do ENCCEJA",
   "💡 Explique o próximo tópico",
   "🔁 Revisar o que aprendi",
 ];
+
+// ─── Main component ────────────────────────────────────────────────────────
 
 interface Props {
   roomId: number;
@@ -182,7 +258,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
   useEffect(() => {
     if (conv) {
       setConversationId(conv.id);
-      setMessages((conv.messages as Message[]) || []);
+      setMessages((conv.messages as ChatMessage[]) || []);
     }
   }, [conv]);
 
@@ -233,13 +309,10 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
         signal: abort.signal,
       });
 
-      // Stale-request guard: if a newer request has replaced this one, bail out
       if (audioAbortRef.current !== abort) return;
-
       if (!res.ok) throw new Error("Erro ao gerar áudio");
 
       const blob = await res.blob();
-
       if (audioAbortRef.current !== abort) return;
 
       const url = URL.createObjectURL(blob);
@@ -269,7 +342,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
   const sendMessage = useCallback(async (text: string) => {
     if (!conversationId || !text.trim() || streaming) return;
 
-    const userMsg: Message = {
+    const userMsg: ChatMessage = {
       id: Date.now(),
       role: "user",
       content: text.trim(),
@@ -315,14 +388,41 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
           if (!line.startsWith("data: ")) continue;
           try {
             const data = JSON.parse(line.slice(6));
+
+            // ── Validation event (server-computed, emitted before AI text) ──
+            // This is the single source of truth for correct/incorrect.
+            // The AI text that follows is only the explanation.
+            if (data.validation) {
+              const v = data.validation as {
+                selected: string;
+                correct: string;
+                isCorrect: boolean;
+                questionIndex: number;
+                questionTotal: number;
+              };
+              const validationMsg: ValidationMessage = {
+                id: Date.now() + Math.random(),
+                role: "validation",
+                selected: v.selected,
+                correct: v.correct,
+                isCorrect: v.isCorrect,
+                questionIndex: v.questionIndex,
+                questionTotal: v.questionTotal,
+                createdAt: new Date().toISOString(),
+              };
+              setMessages(prev => [...prev, validationMsg]);
+            }
+
+            // ── AI explanation text ──
             if (data.content) {
               fullContent += data.content;
               setStreamContent(fullContent);
             }
+
             if (data.done) {
               serverMsgId = data.messageId ?? null;
               const finalId = serverMsgId ?? Date.now() + 1;
-              const assistantMsg: Message = {
+              const assistantMsg: ChatMessage = {
                 id: finalId,
                 role: "assistant",
                 content: fullContent,
@@ -337,7 +437,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
     } catch (err: unknown) {
       const error = err as { name?: string };
       if (error.name !== "AbortError") {
-        const errMsg: Message = {
+        const errMsg: ChatMessage = {
           id: Date.now() + 1,
           role: "assistant",
           content: "Desculpe, ocorreu um erro ao processar sua mensagem. Tente novamente.",
@@ -441,15 +541,19 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
           </div>
         ) : (
           <>
-            {messages.map(msg => (
-              <MessageBubble
-                key={msg.id}
-                msg={msg}
-                audioState={msg.role === "assistant" ? (audioStates[msg.id] ?? "idle") : undefined}
-                onPlayAudio={msg.role === "assistant" ? () => playAudio(msg.id) : undefined}
-                onStopAudio={msg.role === "assistant" ? stopAudio : undefined}
-              />
-            ))}
+            {messages.map(msg =>
+              msg.role === "validation" ? (
+                <ValidationBubble key={msg.id} msg={msg} />
+              ) : (
+                <MessageBubble
+                  key={msg.id}
+                  msg={msg}
+                  audioState={msg.role === "assistant" ? (audioStates[msg.id] ?? "idle") : undefined}
+                  onPlayAudio={msg.role === "assistant" ? () => playAudio(msg.id) : undefined}
+                  onStopAudio={msg.role === "assistant" ? stopAudio : undefined}
+                />
+              )
+            )}
             {isTyping && !streamContent && <TypingIndicator />}
             {streamContent && <StreamingBubble content={streamContent} />}
           </>

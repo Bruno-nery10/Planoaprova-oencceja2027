@@ -1,0 +1,263 @@
+CORREÇÃO CRÍTICA – INCONSISTÊNCIA ENTRE RESULTADO E GABARITO
+
+PROBLEMA IDENTIFICADO
+
+O sistema está apresentando respostas contraditórias durante a correção das questões.
+
+Exemplo real:
+
+Resposta do aluno:
+A) Vou à pé até a escola.
+
+Mensagem exibida:
+
+"Parabéns! Você acertou a questão!"
+
+Logo abaixo:
+
+"Gabarito oficial: A alternativa correta é a C) Ele foi à cidade de São Paulo."
+
+Isso significa que o sistema está afirmando simultaneamente que o aluno acertou e errou a mesma questão.
+
+Esse comportamento compromete totalmente a confiabilidade da plataforma.
+
+────────────────────────────
+
+OBJETIVO
+
+Eliminar qualquer possibilidade de divergência entre:
+
+* Resposta do aluno
+* Gabarito oficial
+* Resultado da correção
+* Explicação do Professor IA
+
+Todos devem utilizar exatamente a mesma fonte de dados.
+
+────────────────────────────
+
+REGRA OBRIGATÓRIA
+
+Criar uma única fonte de verdade para cada questão.
+
+Estrutura:
+
+question_id
+
+question_text
+
+alternatives
+
+correct_answer
+
+official_explanation
+
+A correção deve utilizar exclusivamente o campo:
+
+correct_answer
+
+Nenhum componente da IA pode gerar ou inferir a resposta correta.
+
+────────────────────────────
+
+FLUXO OBRIGATÓRIO DE CORREÇÃO
+
+Passo 1
+
+Aluno responde.
+
+Exemplo:
+
+selected_answer = "A"
+
+Passo 2
+
+Sistema consulta:
+
+correct_answer
+
+Exemplo:
+
+correct_answer = "C"
+
+Passo 3
+
+Sistema compara:
+
+selected_answer === correct_answer
+
+Passo 4
+
+Resultado:
+
+Se verdadeiro:
+
+status = CORRETO
+
+Se falso:
+
+status = INCORRETO
+
+Passo 5
+
+Somente após essa validação exibir o feedback.
+
+────────────────────────────
+
+REGRA DE EXIBIÇÃO
+
+Se acertou:
+
+✅ Você acertou a questão.
+
+Sua resposta:
+C
+
+Gabarito oficial:
+C
+
+Explicação:
+(...)
+
+────────────────────────────
+
+Se errou:
+
+❌ Você errou a questão.
+
+Sua resposta:
+A
+
+Gabarito oficial:
+C
+
+Explicação:
+(...)
+
+────────────────────────────
+
+PROIBIÇÃO ABSOLUTA
+
+Nunca exibir:
+
+"Você acertou"
+
+quando
+
+selected_answer != correct_answer
+
+Nunca exibir:
+
+"Você errou"
+
+quando
+
+selected_answer == correct_answer
+
+────────────────────────────
+
+PROFESSOR IA
+
+O Professor IA não pode decidir:
+
+* Quem acertou
+* Quem errou
+* Qual é o gabarito
+
+O Professor IA deve receber:
+
+status
+
+selected_answer
+
+correct_answer
+
+official_explanation
+
+E apenas explicar o resultado.
+
+Exemplo:
+
+"Você escolheu a alternativa A, porém a resposta correta é a alternativa C. Isso acontece porque..."
+
+────────────────────────────
+
+TESTES OBRIGATÓRIOS
+
+Criar testes automatizados para verificar:
+
+Caso 1
+
+selected_answer = A
+
+correct_answer = A
+
+Resultado esperado:
+
+CORRETO
+
+────────────────────────────
+
+Caso 2
+
+selected_answer = A
+
+correct_answer = C
+
+Resultado esperado:
+
+INCORRETO
+
+────────────────────────────
+
+Caso 3
+
+selected_answer = C
+
+correct_answer = C
+
+Resultado esperado:
+
+CORRETO
+
+────────────────────────────
+
+Caso 4
+
+selected_answer = D
+
+correct_answer = B
+
+Resultado esperado:
+
+INCORRETO
+
+────────────────────────────
+
+AUDITORIA
+
+Adicionar logs para cada correção:
+
+Question ID
+
+Resposta do aluno
+
+Gabarito
+
+Resultado calculado
+
+Timestamp
+
+Dessa forma será possível identificar imediatamente qualquer inconsistência futura.
+
+────────────────────────────
+
+OBJETIVO FINAL
+
+Garantir que:
+
+* O resultado exibido ao aluno seja matematicamente correto.
+* O gabarito seja único.
+* O Professor IA não alucine.
+* Nunca exista contradição entre feedback e resposta correta.
+* O sistema seja 100% consistente em todas as correções.

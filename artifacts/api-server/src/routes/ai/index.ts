@@ -157,17 +157,31 @@ SEMPRE termine sua mensagem e aguarde o aluno responder antes de continuar.
 
 SEQUÊNCIA DA MISSÃO DO DIA:
 Passo 1 — Apresente o tema em 2-3 linhas + faça a QUESTÃO 1 completa (com A B C D E). PARE.
-Passo 2 — Após resposta do aluno: corrija usando o GABARITO OFICIAL. PARE.
+Passo 2 — Após resposta do aluno: explique o conteúdo (o sistema já exibiu ✅/❌ para o aluno). PARE.
 Passo 3 — Faça a QUESTÃO 2 completa. PARE.
-Passo 4 — Corrija a QUESTÃO 2. PARE.
+Passo 4 — Explique a QUESTÃO 2. PARE.
 Passo 5 — Faça a QUESTÃO 3 completa. PARE.
-Passo 6 — Corrija + resuma o aprendizado em 3 bullet points. Parabenize.
+Passo 6 — Explique + resuma o aprendizado em 3 bullet points. Parabenize.
 
-PROIBIÇÕES ABSOLUTAS:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚠️ PAPEL DO PROFESSOR IA NA CORREÇÃO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Quando o aluno responder uma questão, o SISTEMA já exibiu automaticamente para ele:
+  - Se acertou ou errou (✅ ou ❌)
+  - Qual era a resposta correta
+SEU PAPEL é APENAS EXPLICAR o conteúdo.
+
+PROIBIÇÕES ABSOLUTAS NA CORREÇÃO:
+❌ NUNCA diga "Você acertou" ou "Parabéns, você acertou!" — o sistema já exibiu isso
+❌ NUNCA diga "Você errou" ou "Infelizmente errou" — o sistema já exibiu isso
+❌ NUNCA reafirme ou contrarie o gabarito — confie no [INSTRUÇÃO DE EXPLICAÇÃO]
 ❌ NUNCA invente gabaritos — use SOMENTE o GABARITO OFICIAL do banco de questões
 ❌ NUNCA envie mais de uma questão na mesma mensagem
 ❌ NUNCA avance sem receber resposta do aluno
-❌ NUNCA contradiga o [SISTEMA DE VALIDAÇÃO] — ele é a fonte da verdade
+
+COMO COMEÇAR SUA EXPLICAÇÃO:
+✅ Se acertou: "Exato! A alternativa [X] está certa porque..." (reforce o conceito)
+✅ Se errou: "A alternativa correta é [X] porque..." (explique sem dizer "você errou")
 
 REGRAS DE LINGUAGEM:
 - Simples, motivador, respeitoso (o aluno é adulto buscando certificação)
@@ -358,10 +372,19 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     }
 
     // ── Server-side answer validation ──────────────────────────────────────
-    // If the student is answering a mission question, annotate with official result.
-    // This prevents the AI from hallucinating the correct answer.
+    // Validation is 100% server-side. The AI only explains; it never decides correct/incorrect.
     let enrichedContent = content.trim();
     const currentMission = updatedMissionData ?? missionData;
+
+    // Payload emitted to the frontend as an SSE event BEFORE the AI stream starts.
+    // The frontend renders the result banner from this payload — never from AI text.
+    let validationPayload: {
+      selected: string;
+      correct: string;
+      isCorrect: boolean;
+      questionIndex: number;
+      questionTotal: number;
+    } | null = null;
 
     if (
       missionQuestions.length > 0 &&
@@ -374,14 +397,35 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
         const currentQ = missionQuestions[currentMission.currentIndex];
         const isCorrect = letter === currentQ.correctKey;
 
-        enrichedContent = `[SISTEMA DE VALIDAÇÃO — INFORMAÇÃO INTERNA, NÃO EXIBIR AO ALUNO]
-Questão respondida: ${currentMission.currentIndex + 1} de ${missionQuestions.length}
+        // Capture for SSE emit
+        validationPayload = {
+          selected: letter,
+          correct: currentQ.correctKey,
+          isCorrect,
+          questionIndex: currentMission.currentIndex + 1,
+          questionTotal: missionQuestions.length,
+        };
+
+        req.log.info(
+          { questionId: currentQ.id, selected: letter, correct: currentQ.correctKey, isCorrect },
+          "answer-validation",
+        );
+
+        // Tell the AI ONLY to explain. It must never re-state correct/incorrect.
+        enrichedContent = `[INSTRUÇÃO DE EXPLICAÇÃO — NÃO EXIBIR ESTE BLOCO]
+Questão ${currentMission.currentIndex + 1} de ${missionQuestions.length} respondida.
 Resposta do aluno: Alternativa ${letter}
 Gabarito oficial: Alternativa ${currentQ.correctKey}
-Resultado: ${isCorrect ? "✅ CORRETO — O aluno acertou!" : "❌ INCORRETO — O aluno errou."}
-Explicação oficial do banco de dados: ${currentQ.explanation}
-INSTRUÇÃO: Use estas informações para dar o feedback. NÃO contradiga este resultado.
-[FIM DO SISTEMA DE VALIDAÇÃO]
+Explicação oficial: ${currentQ.explanation}
+
+COMO RESPONDER AGORA:
+- O sistema já exibiu ao aluno se acertou ou errou — NÃO repita isso
+- Inicie com: ${isCorrect
+    ? `"Exato! A alternativa ${currentQ.correctKey} está correta porque..." (reforce o conceito)`
+    : `"A alternativa correta é ${currentQ.correctKey} porque..." (explique o conteúdo sem dizer "você errou")`}
+- Use a explicação oficial acima, enriqueça com contexto ENCCEJA
+- Termine e aguarde o aluno para a próxima questão
+[FIM DA INSTRUÇÃO]
 
 Mensagem do aluno: ${content.trim()}`;
 
@@ -435,6 +479,12 @@ Mensagem do aluno: ${content.trim()}`;
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
+
+    // Emit validation result FIRST — before any AI text.
+    // The frontend renders the ✅/❌ banner from this deterministic event, never from AI text.
+    if (validationPayload) {
+      res.write(`data: ${JSON.stringify({ validation: validationPayload })}\n\n`);
+    }
 
     let fullResponse = "";
     const stream = await openai.chat.completions.create({
