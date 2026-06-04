@@ -573,6 +573,32 @@ paths:
               schema:
                 $ref: "#/components/schemas/Question"
 
+  /ai/mission-history:
+    get:
+      operationId: getMissionHistory
+      tags: [ai]
+      summary: Get authenticated user's mission session history
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 30
+      responses:
+        "200":
+          description: Mission history
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MissionSession"
+
   /admin/essay-themes:
     post:
       operationId: adminCreateEssayTheme
@@ -1192,3 +1218,32 @@ components:
       properties:
         content:
           type: string
+
+    MissionSession:
+      type: object
+      required: [id, userId, roomId, subjectName, date, totalAnswered, correctCount, score, grade, passed, completedAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        roomId:
+          type: integer
+        subjectName:
+          type: string
+        date:
+          type: string
+          format: date
+        totalAnswered:
+          type: integer
+        correctCount:
+          type: integer
+        score:
+          type: integer
+        grade:
+          type: number
+        passed:
+          type: boolean
+        completedAt:
+          type: string
+          format: date-time

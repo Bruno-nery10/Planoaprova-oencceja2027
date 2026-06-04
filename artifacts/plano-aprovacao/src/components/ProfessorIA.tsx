@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Send, RotateCcw, ChevronDown, Loader2, GraduationCap, Volume2, Square, CheckCircle2, XCircle, Trophy, Flag } from "lucide-react";
+import { Send, RotateCcw, ChevronDown, Loader2, GraduationCap, Volume2, Square, CheckCircle2, XCircle, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -36,21 +36,7 @@ interface QuestionMessage {
   createdAt: string;
 }
 
-interface ReportMessage {
-  id: number;
-  role: "report";
-  totalQuestions: number;
-  answered: number;
-  correctCount: number;
-  wrongCount: number;
-  score: number;
-  maxScore: number;
-  grade: number;
-  wrongQuestions: Array<{ topic: string; statement: string; correctKey: string; explanation: string }>;
-  createdAt: string;
-}
-
-type Message = ChatMessage | ValidationMessage | QuestionMessage | ReportMessage;
+type Message = ChatMessage | ValidationMessage | QuestionMessage;
 
 type AudioState = "idle" | "loading" | "playing";
 
@@ -264,91 +250,6 @@ function StreamingBubble({ content }: { content: string }) {
   );
 }
 
-// ─── ReportCard ────────────────────────────────────────────────────────────
-
-function ReportCard({ msg }: { msg: ReportMessage }) {
-  const isPassing = msg.grade >= 6;
-  const gradeColor = msg.grade >= 8 ? "text-green-600" : msg.grade >= 6 ? "text-yellow-600" : "text-red-500";
-  const pct = msg.answered > 0 ? Math.round((msg.correctCount / msg.answered) * 100) : 0;
-
-  return (
-    <div className="flex gap-3">
-      <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-1">
-        <Trophy className="w-4 h-4" />
-      </div>
-      <div className="flex-1 max-w-[95%] bg-white border border-border rounded-2xl shadow-md overflow-hidden">
-        {/* Header */}
-        <div className="px-4 py-3 bg-gradient-to-r from-primary to-primary/70 text-white">
-          <p className="font-bold text-sm">📊 Relatório da Missão</p>
-          <p className="text-[11px] text-white/75 mt-0.5">
-            {msg.answered} de {msg.totalQuestions} questão(ões) respondida(s)
-          </p>
-        </div>
-
-        {/* Stats grid */}
-        <div className="p-4 grid grid-cols-3 gap-3">
-          <div className="text-center p-2.5 bg-green-50 rounded-xl border border-green-100">
-            <p className="text-2xl font-bold text-green-600">{msg.correctCount}</p>
-            <p className="text-[10px] text-green-700 font-semibold mt-0.5">✅ ACERTOS</p>
-          </div>
-          <div className={`text-center p-2.5 rounded-xl border ${isPassing ? "bg-primary/5 border-primary/20" : "bg-red-50 border-red-100"}`}>
-            <p className={`text-2xl font-bold ${gradeColor}`}>{msg.grade.toFixed(1)}</p>
-            <p className={`text-[10px] font-semibold mt-0.5 ${gradeColor}`}>📊 NOTA /10</p>
-          </div>
-          <div className="text-center p-2.5 bg-orange-50 rounded-xl border border-orange-100">
-            <p className="text-2xl font-bold text-orange-600">{msg.score}</p>
-            <p className="text-[10px] text-orange-700 font-semibold mt-0.5">🏆 PONTOS</p>
-          </div>
-        </div>
-
-        {/* Progress bar */}
-        <div className="px-4 pb-3">
-          <div className="flex justify-between text-[10px] text-muted-foreground mb-1">
-            <span>Taxa de acerto</span>
-            <span>{pct}%</span>
-          </div>
-          <div className="h-2 bg-muted rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full ${isPassing ? "bg-primary" : "bg-red-400"}`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Wrong questions review */}
-        {msg.wrongQuestions.length > 0 && (
-          <div className="px-4 pb-4 border-t pt-3">
-            <p className="text-xs font-semibold text-red-600 mb-2.5">
-              📌 Questões para revisar ({msg.wrongCount})
-            </p>
-            <div className="space-y-3">
-              {msg.wrongQuestions.map((q, i) => (
-                <div key={i} className="bg-red-50 border border-red-100 rounded-xl p-3">
-                  <p className="text-[10px] text-red-400 font-bold uppercase tracking-wide mb-1">{q.topic}</p>
-                  <p className="text-xs text-foreground leading-relaxed mb-2">{q.statement}</p>
-                  <div className="flex items-start gap-1.5">
-                    <CheckCircle2 className="w-3 h-3 text-green-600 shrink-0 mt-0.5" />
-                    <p className="text-[11px] text-green-700 leading-snug">
-                      <span className="font-bold">Gabarito: {q.correctKey} — </span>
-                      {q.explanation}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {msg.wrongQuestions.length === 0 && msg.answered > 0 && (
-          <div className="px-4 pb-4 text-center border-t pt-3">
-            <p className="text-sm text-green-600 font-semibold">🌟 Incrível! Você acertou todas!</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // ─── Constants ─────────────────────────────────────────────────────────────
 
 const QUICK_PROMPTS = [
@@ -549,24 +450,6 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
               };
             }
 
-            // ── Report event — final mission results (shown as ReportCard) ──
-            if (data.report) {
-              const r = data.report as ReportMessage;
-              setMessages(prev => [...prev, {
-                id: Date.now() + Math.random(),
-                role: "report" as const,
-                totalQuestions: r.totalQuestions,
-                answered: r.answered,
-                correctCount: r.correctCount,
-                wrongCount: r.wrongCount,
-                score: r.score,
-                maxScore: r.maxScore,
-                grade: r.grade,
-                wrongQuestions: r.wrongQuestions,
-                createdAt: new Date().toISOString(),
-              }]);
-            }
-
             // ── AI explanation text (streams in character by character) ──
             if (data.content) {
               fullContent += data.content;
@@ -724,9 +607,6 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
               }
               if (msg.role === "question") {
                 return <QuestionCard key={msg.id} msg={msg} />;
-              }
-              if (msg.role === "report") {
-                return <ReportCard key={msg.id} msg={msg} />;
               }
               return (
                 <MessageBubble

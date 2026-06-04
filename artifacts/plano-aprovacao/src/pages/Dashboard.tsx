@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
-import { Target, TrendingUp, Flame, Clock, Star, ChevronRight, Zap, BookOpen, CalendarCheck } from "lucide-react";
+import { Target, TrendingUp, Flame, Clock, Star, ChevronRight, Zap, BookOpen, CalendarCheck, Trophy } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
   useGetWeeklyProgress,
   useGetDailyChallenge,
   useGetMe,
+  useGetMissionHistory,
 } from "@workspace/api-client-react";
 
 const ENCCEJA_DATE = new Date("2026-08-23T08:00:00");
@@ -265,6 +266,7 @@ export default function Dashboard() {
   const { data: approvalMap } = useGetApprovalMap();
   const { data: weekly } = useGetWeeklyProgress();
   const { data: daily } = useGetDailyChallenge();
+  const { data: missionHistory } = useGetMissionHistory();
 
   const weekDayLabels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
   const weeklyChart = (weekly || []).map((d: any) => {
@@ -415,6 +417,43 @@ export default function Dashboard() {
             <Button size="sm" asChild className="shrink-0 h-8 text-xs">
               <Link href="/desafio">Participar +10 pts</Link>
             </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Histórico de Missões */}
+      {(missionHistory?.sessions?.length ?? 0) > 0 && (
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-2 pt-4 px-4">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <Trophy className="w-4 h-4 text-primary" />
+              Histórico de Missões
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-4 pt-0">
+            <div className="space-y-2">
+              {missionHistory!.sessions.slice(0, 7).map((session: any) => {
+                const pct = session.totalAnswered > 0 ? Math.round((session.correctCount / session.totalAnswered) * 100) : 0;
+                const label = new Date(session.date + "T00:00:00").toLocaleDateString("pt-BR", {
+                  weekday: "short", day: "numeric", month: "short",
+                });
+                return (
+                  <div key={session.id} className="flex items-center gap-3 p-2.5 rounded-xl border bg-card hover:bg-muted/20 transition-colors">
+                    <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs shrink-0 font-bold ${session.passed ? "bg-green-100 text-green-700" : "bg-red-50 text-red-500"}`}>
+                      {session.passed ? "✅" : "❌"}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-semibold truncate">{session.subjectName}</p>
+                      <p className="text-[10px] text-muted-foreground capitalize">{label}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-xs font-bold">{session.correctCount}/{session.totalAnswered} ✅</p>
+                      <p className="text-[10px] text-muted-foreground">{pct}% · {session.score} pts</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </CardContent>
         </Card>
       )}

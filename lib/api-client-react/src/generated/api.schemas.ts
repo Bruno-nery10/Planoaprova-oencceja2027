@@ -341,6 +341,20 @@ export interface AiMessageInput {
   content: string;
 }
 
+export interface MissionSession {
+  id: number;
+  userId: string;
+  roomId: number;
+  subjectName: string;
+  date: string;
+  totalAnswered: number;
+  correctCount: number;
+  score: number;
+  grade: number;
+  passed: boolean;
+  completedAt: string;
+}
+
 export type ListRoomsParams = {
 level?: ListRoomsLevel;
 };
@@ -366,4 +380,12 @@ export const ListStudentsLevel = {
   EF: 'EF',
   EM: 'EM',
 } as const;
+
+export type GetMissionHistoryParams = {
+limit?: number;
+};
+
+export type GetMissionHistory200 = {
+  sessions: MissionSession[];
+};
 

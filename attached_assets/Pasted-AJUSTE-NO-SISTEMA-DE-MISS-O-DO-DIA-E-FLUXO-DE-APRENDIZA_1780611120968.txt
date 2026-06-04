@@ -1,0 +1,172 @@
+AJUSTE NO SISTEMA DE MISSÃO DO DIA E FLUXO DE APRENDIZAGEM
+
+A funcionalidade está ficando muito boa, porém existe um comportamento que precisa ser corrigido.
+
+Atualmente, quando o aluno acerta apenas 2 questões, o sistema já gera um relatório final e encerra o desafio. Não quero que isso aconteça.
+
+OBJETIVO:
+
+Transformar a Missão do Dia em uma jornada de aprendizado contínua, onde o aluno realmente pratique, evolua e desenvolva conhecimento antes de finalizar a atividade.
+
+────────────────────────────
+
+RELATÓRIO
+
+Remover completamente o relatório do chat.
+
+O relatório não deve mais aparecer dentro da conversa com o Professor IA.
+
+Em vez disso, criar um histórico próprio da Missão do Dia dentro da plataforma.
+
+Exemplo:
+
+Histórico de Missões
+
+Segunda-feira
+
+* Questões respondidas
+* Acertos
+* Erros
+* Taxa de aproveitamento
+* Pontuação obtida
+
+Terça-feira
+
+* Questões respondidas
+* Acertos
+* Erros
+* Taxa de aproveitamento
+* Pontuação obtida
+
+Quarta-feira
+
+* Questões respondidas
+* Acertos
+* Erros
+* Taxa de aproveitamento
+* Pontuação obtida
+
+Esse histórico deve ficar disponível na Dashboard ou em uma área exclusiva chamada "Histórico de Missões".
+
+────────────────────────────
+
+COMPORTAMENTO DO PROFESSOR IA
+
+Quando o aluno acertar uma questão, o Professor IA não deve exibir relatório nem encerrar a missão.
+
+Exemplo de comportamento desejado:
+
+"Parabéns! Você acertou."
+
+"Excelente resposta."
+
+"Você está evoluindo muito bem."
+
+"Se continuar nesse ritmo, terá grandes chances de conquistar sua aprovação no Encceja."
+
+Após o feedback, continuar normalmente para a próxima questão.
+
+────────────────────────────
+
+REPETIÇÃO DE QUESTÕES
+
+Não repetir questões.
+
+Não repetir enunciados.
+
+Não repetir atividades recentemente respondidas.
+
+Não repetir o mesmo conteúdo em sequência.
+
+O sistema deve manter variedade de assuntos e exercícios.
+
+────────────────────────────
+
+FINALIZAÇÃO DA MISSÃO
+
+A missão só deve ser encerrada quando o aluno completar 30 questões da matéria atual.
+
+Ao concluir as 30 questões:
+
+Exibir mensagem:
+
+"Parabéns! Você concluiu a missão de hoje."
+
+"Seu desempenho foi registrado no Histórico de Missões."
+
+"Consulte sua Dashboard para acompanhar sua evolução."
+
+"Por hoje encerramos os estudos."
+
+"Amanhã teremos uma nova missão."
+
+────────────────────────────
+
+PROGRESSÃO ENTRE MATÉRIAS
+
+O sistema deve seguir uma sequência pedagógica organizada.
+
+Exemplo:
+
+Dia 1
+Português
+
+Dia 2
+Matemática
+
+Dia 3
+Ciências Humanas
+
+Dia 4
+Ciências da Natureza
+
+Dia 5
+Redação
+
+Após concluir uma matéria, a próxima só deve ser liberada no dia seguinte.
+
+Exemplo:
+
+Se hoje o aluno concluiu Português, a próxima matéria ficará disponível apenas no dia seguinte.
+
+────────────────────────────
+
+SE O ALUNO ACERTAR AS 30 QUESTÕES
+
+Finalizar a missão.
+
+Registrar o desempenho.
+
+Bloquear novas atividades daquela sequência até o próximo dia.
+
+Liberar a próxima matéria apenas na data seguinte.
+
+────────────────────────────
+
+SE O ALUNO ERRAR MUITO
+
+Caso o aluno finalize a missão com desempenho insuficiente ou erre grande parte das 30 questões:
+
+Não liberar a próxima matéria.
+
+No dia seguinte, apresentar uma nova missão da mesma disciplina.
+
+Gerar novas questões.
+
+Gerar novos exemplos.
+
+Gerar novas explicações.
+
+Nunca reutilizar exatamente as mesmas perguntas.
+
+O objetivo é reforçar a aprendizagem antes de avançar.
+
+────────────────────────────
+
+OBJETIVO FINAL
+
+Transformar o Professor IA em um treinador de aprovação.
+
+O aluno deve sentir que está seguindo uma jornada organizada, com evolução diária, desafios progressivos e acompanhamento contínuo.
+
+O foco principal não é responder questões infinitamente, mas dominar cada matéria antes de avançar para a próxima.

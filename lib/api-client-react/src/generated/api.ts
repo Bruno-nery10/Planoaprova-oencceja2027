@@ -36,6 +36,8 @@ import type {
   EssayInput,
   EssayTheme,
   EssayThemeInput,
+  GetMissionHistory200,
+  GetMissionHistoryParams,
   HealthStatus,
   LevelSelection,
   ListRoomsParams,
@@ -2411,6 +2413,90 @@ export const useAdminCreateQuestion = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getAdminCreateQuestionMutationOptions(options));
     }
+
+export const getGetMissionHistoryUrl = (params?: GetMissionHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/ai/mission-history?${stringifiedParams}` : `/api/ai/mission-history`
+}
+
+/**
+ * @summary Get authenticated user's mission session history
+ */
+export const getMissionHistory = async (params?: GetMissionHistoryParams, options?: RequestInit): Promise<GetMissionHistory200> => {
+
+  return customFetch<GetMissionHistory200>(getGetMissionHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMissionHistoryQueryKey = (params?: GetMissionHistoryParams,) => {
+    return [
+    `/api/ai/mission-history`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetMissionHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getMissionHistory>>, TError = ErrorType<unknown>>(params?: GetMissionHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMissionHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMissionHistoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMissionHistory>>> = ({ signal }) => getMissionHistory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMissionHistory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMissionHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getMissionHistory>>>
+export type GetMissionHistoryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get authenticated user's mission session history
+ */
+
+export function useGetMissionHistory<TData = Awaited<ReturnType<typeof getMissionHistory>>, TError = ErrorType<unknown>>(
+ params?: GetMissionHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMissionHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMissionHistoryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getAdminCreateEssayThemeUrl = () => {
 

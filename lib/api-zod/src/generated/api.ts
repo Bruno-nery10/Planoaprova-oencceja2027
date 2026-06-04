@@ -541,6 +541,32 @@ export const AdminCreateQuestionBody = zod.object({
 
 
 /**
+ * @summary Get authenticated user's mission session history
+ */
+export const getMissionHistoryQueryLimitDefault = 30;
+
+export const GetMissionHistoryQueryParams = zod.object({
+  "limit": zod.coerce.number().default(getMissionHistoryQueryLimitDefault)
+})
+
+export const GetMissionHistoryResponse = zod.object({
+  "sessions": zod.array(zod.object({
+  "id": zod.number(),
+  "userId": zod.string(),
+  "roomId": zod.number(),
+  "subjectName": zod.string(),
+  "date": zod.coerce.date(),
+  "totalAnswered": zod.number(),
+  "correctCount": zod.number(),
+  "score": zod.number(),
+  "grade": zod.number(),
+  "passed": zod.boolean(),
+  "completedAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary Add essay theme (admin)
  */
 export const AdminCreateEssayThemeBody = zod.object({

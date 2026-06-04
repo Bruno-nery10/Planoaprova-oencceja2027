@@ -8,6 +8,7 @@ import {
   usersTable,
   userAnswersTable,
   questionsTable,
+  missionSessionsTable,
 } from "@workspace/db";
 import { eq, and, desc, inArray } from "drizzle-orm";
 import OpenAI from "openai";
@@ -33,18 +34,6 @@ type MissionData = {
   waitingNextConfirm?: boolean; // true after explanation — waiting for student to ask for next Q
   score: number;                // accumulated points (10 per correct answer)
   correctCount: number;         // how many correct answers so far
-  wrongQuestionIds: number[];   // IDs of incorrectly answered questions (for the report)
-};
-
-type ReportPayload = {
-  totalQuestions: number;
-  answered: number;
-  correctCount: number;
-  wrongCount: number;
-  score: number;
-  maxScore: number;
-  grade: number;
-  wrongQuestions: Array<{ topic: string; statement: string; correctKey: string; explanation: string }>;
 };
 
 // ─── Curriculum by room keywords ─────────────────────────────────────────────
@@ -156,32 +145,31 @@ function isEndTrigger(text: string): boolean {
   return /\b(encerrar|encerra|finalizar|finaliza|terminar|termina|relatorio|ver relatorio|acabou|fim da missao|parar missao)\b/.test(t);
 }
 
-/** Generates the mission report payload from current state. */
-function generateReport(data: MissionData, questions: MissionQuestion[]): ReportPayload {
-  const answered = data.currentIndex;
-  const correctCount = data.correctCount ?? 0;
-  const score = data.score ?? 0;
-  const maxScore = answered * 10;
-  const grade = answered > 0 ? parseFloat(((correctCount / answered) * 10).toFixed(1)) : 0;
-  const wrongIds = new Set(data.wrongQuestionIds ?? []);
-  const wrongQuestions = questions
-    .filter(q => wrongIds.has(q.id))
-    .map(q => ({
-      topic: q.topic,
-      statement: q.statement,
-      correctKey: q.correctKey,
-      explanation: q.explanation,
-    }));
-  return {
-    totalQuestions: data.questionIds.length,
-    answered,
+/** Persists the completed mission session to the database. */
+async function saveMissionSession(
+  userId: string,
+  roomId: number,
+  subjectName: string,
+  missionData: MissionData,
+): Promise<void> {
+  const answered = missionData.currentIndex;
+  if (answered === 0) return;
+  const correctCount = missionData.correctCount ?? 0;
+  const score = missionData.score ?? 0;
+  const grade = parseFloat(((correctCount / answered) * 10).toFixed(1));
+  const passed = grade >= 5;
+  const today = new Date().toISOString().split("T")[0]!;
+  await db.insert(missionSessionsTable).values({
+    userId,
+    roomId,
+    subjectName,
+    date: today,
+    totalAnswered: answered,
     correctCount,
-    wrongCount: wrongIds.size,
     score,
-    maxScore,
-    grade,
-    wrongQuestions,
-  };
+    grade: grade.toString(),
+    passed,
+  });
 }
 
 /** Returns true if the student message is asking to start the daily mission. */
@@ -520,17 +508,23 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     const triggeringMission = isMissionTrigger(content);
 
     if (triggeringMission || !missionData) {
-      // Start a new mission: pick 3 questions from DB, prefer unanswered ones
+      // Start a new mission: pool questions from ALL rooms with the same subject
+      // (combines EF + EM for variety, targeting up to 30 questions)
       const answeredIds = new Set(answers.map(a => a.questionId));
+      const subjectRooms = await db
+        .select({ id: roomsTable.id })
+        .from(roomsTable)
+        .where(eq(roomsTable.subject, room.subject));
+      const subjectRoomIds = subjectRooms.map(r => r.id);
       const allRoomQuestions = await db
         .select()
         .from(questionsTable)
-        .where(eq(questionsTable.roomId, conv.roomId));
+        .where(inArray(questionsTable.roomId, subjectRoomIds));
 
       const unanswered = allRoomQuestions.filter(q => !answeredIds.has(q.id));
       const answered = allRoomQuestions.filter(q => answeredIds.has(q.id));
       const pool = [...shuffleArray(unanswered), ...shuffleArray(answered)];
-      const picked = pool.slice(0, 10);
+      const picked = pool.slice(0, 30);
 
       if (picked.length > 0) {
         updatedMissionData = {
@@ -538,7 +532,6 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
           currentIndex: 0,
           score: 0,
           correctCount: 0,
-          wrongQuestionIds: [],
         };
         await db.update(conversations)
           .set({ metadata: updatedMissionData })
@@ -587,10 +580,7 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     let enrichedContent = content.trim();
     const currentMission = updatedMissionData ?? missionData;
 
-    // reportToEmit is emitted as an SSE event AFTER the AI stream — triggers the ReportCard in the frontend.
-    let reportToEmit: ReportPayload | null = null;
-
-    // ── End trigger: student wants to stop and see their report ────────────
+    // ── End trigger: student wants to stop the current mission ────────────
     const isEnd = (
       !triggeringMission &&
       isEndTrigger(content) &&
@@ -599,12 +589,15 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
       missionQuestions.length > 0
     );
     if (isEnd) {
-      reportToEmit = generateReport(currentMission, missionQuestions);
+      // Save session to DB silently — no report card shown in chat
+      await saveMissionSession(String(user.id), conv.roomId, room.subject, currentMission).catch(() => {});
+      // Reset mission data so student can start fresh next time
+      await db.update(conversations).set({ metadata: null }).where(eq(conversations.id, convId));
       enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
-O aluno encerrou a missão voluntariamente após ${currentMission.currentIndex} questão(ões).
-Pontuação atual: ${currentMission.score ?? 0}/${currentMission.questionIds.length * 10} pontos (${currentMission.correctCount ?? 0} acertos).
-O sistema exibirá o relatório completo automaticamente após sua mensagem.
-Diga uma despedida motivadora em 2-3 linhas. Mencione a pontuação. Encoraje o aluno a continuar estudando.
+O aluno encerrou a missão após ${currentMission.currentIndex} questão(ões). Desempenho salvo no Histórico de Missões.
+Diga uma mensagem de encerramento motivadora em 2-3 linhas, seguindo este roteiro:
+"Tudo bem! Seu progresso de hoje foi registrado no Histórico de Missões. Consulte sua Dashboard para acompanhar sua evolução. Continue firme — cada questão respondida é um passo em direção à aprovação!"
+NÃO mencione pontos, notas ou relatório.
 [FIM DA INSTRUÇÃO]
 
 Mensagem do aluno: ${content.trim()}`;
@@ -693,9 +686,6 @@ Mensagem do aluno: ${content.trim()}`;
         // Track score (+10 per correct answer)
         const newScore = (currentMission.score ?? 0) + (isCorrect ? 10 : 0);
         const newCorrectCount = (currentMission.correctCount ?? 0) + (isCorrect ? 1 : 0);
-        const newWrongQuestionIds = isCorrect
-          ? (currentMission.wrongQuestionIds ?? [])
-          : [...(currentMission.wrongQuestionIds ?? []), currentQ.id];
 
         // Advance mission index; gate next question behind student confirmation
         const newIndex = currentMission.currentIndex + 1;
@@ -706,7 +696,6 @@ Mensagem do aluno: ${content.trim()}`;
           waitingNextConfirm: hasNextQuestion,
           score: newScore,
           correctCount: newCorrectCount,
-          wrongQuestionIds: newWrongQuestionIds,
         };
         await db.update(conversations)
           .set({ metadata: updatedMissionData })
@@ -721,9 +710,10 @@ Mensagem do aluno: ${content.trim()}`;
           questionTotal: missionQuestions.length,
         };
 
-        // If all questions answered, generate the final report for SSE emission after AI text
+        // If all questions answered, save session to DB and reset for next session
         if (!hasNextQuestion) {
-          reportToEmit = generateReport(updatedMissionData, missionQuestions);
+          await saveMissionSession(String(user.id), conv.roomId, room.subject, updatedMissionData).catch(() => {});
+          await db.update(conversations).set({ metadata: null }).where(eq(conversations.id, convId));
         }
 
         req.log.info(
@@ -731,28 +721,24 @@ Mensagem do aluno: ${content.trim()}`;
           "answer-validation",
         );
 
-        const maxScore = missionQuestions.length * 10;
-        const grade = parseFloat(((newCorrectCount / missionQuestions.length) * 10).toFixed(1));
-
         enrichedContent = `[INSTRUÇÃO DE EXPLICAÇÃO — NÃO EXIBIR]
 Questão ${currentMission.currentIndex + 1} de ${missionQuestions.length} respondida.
 Resposta do aluno: Alternativa ${letter}
 Gabarito oficial: Alternativa ${currentQ.correctKey}
 Explicação oficial: ${currentQ.explanation}
-Pontuação acumulada: ${newScore}/${maxScore} pts (${newCorrectCount} acertos em ${newIndex} questões)
 
 COMO RESPONDER AGORA:
 - O sistema já exibiu ao aluno se acertou ou errou — NÃO repita isso
 - Inicie com: ${isCorrect
-    ? `"Parabéns! 🎉 +10 pontos! Sua pontuação é ${newScore}/${maxScore}." — depois explique por que ${currentQ.correctKey} está correta`
+    ? `uma variação motivadora (VARIE a cada questão!): "Parabéns! ✅ Você acertou!" | "Excelente! 🌟 Continue assim!" | "Muito bem! 🎉 Você está evoluindo!" | "Perfeito! ✅ Mais uma acertada!" — depois explique por que ${currentQ.correctKey} está correta`
     : `"A alternativa correta é ${currentQ.correctKey} porque..." — explique sem dizer "você errou"`}
 - Use a explicação oficial, enriqueça com contexto ENCCEJA
 - Mantenha a explicação em 3-4 linhas
 - ${hasNextQuestion
     ? `Ao FINAL pergunte: "Vamos para a próxima questão? 😊"
 - NÃO exiba a próxima questão — aguarde a confirmação`
-    : `Esta foi a ÚLTIMA questão! O sistema exibirá o relatório completo automaticamente.
-Parabenize em 1-2 linhas. Mencione: nota ${grade}/10.0, ${newCorrectCount} acertos de ${missionQuestions.length}. NÃO pergunte sobre próxima questão.`}
+    : `Esta foi a ÚLTIMA questão da missão de hoje! Desempenho já salvo no Histórico de Missões.
+Diga EXATAMENTE: "Parabéns! Você concluiu a missão de hoje. Seu desempenho foi registrado no Histórico de Missões. Consulte sua Dashboard para acompanhar sua evolução. Por hoje encerramos os estudos. Amanhã teremos uma nova missão." NÃO pergunte sobre próxima questão.`}
 [FIM DA INSTRUÇÃO]
 
 Mensagem do aluno: ${content.trim()}`;
@@ -834,12 +820,6 @@ Mensagem do aluno: ${content.trim()}`;
       res.write(`data: ${JSON.stringify({ question: questionToEmit })}\n\n`);
     }
 
-    // Emit the final report after all questions are answered (or on manual end trigger).
-    // The frontend renders a ReportCard from this event.
-    if (reportToEmit) {
-      res.write(`data: ${JSON.stringify({ report: reportToEmit })}\n\n`);
-    }
-
     res.write(`data: ${JSON.stringify({ done: true, messageId: savedMsg.id })}\n\n`);
     res.end();
   } catch (err) {
@@ -897,6 +877,38 @@ router.post("/ai/messages/:messageId/audio", async (req, res): Promise<void> => 
     req.log.error(err);
     res.status(500).json({ error: "Erro ao gerar áudio" });
   }
+});
+
+// GET /api/ai/mission-history — returns the authenticated user's mission session history
+router.get("/ai/mission-history", async (req, res): Promise<void> => {
+  const auth = getAuth(req);
+  if (!auth.userId) { res.status(401).json({ error: "Não autenticado" }); return; }
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, auth.userId)).limit(1);
+  if (!user) { res.status(404).json({ error: "Usuário não encontrado" }); return; }
+
+  const limit = Math.min(parseInt(String(req.query["limit"] ?? "30")), 100);
+
+  const sessions = await db
+    .select({
+      id: missionSessionsTable.id,
+      userId: missionSessionsTable.userId,
+      roomId: missionSessionsTable.roomId,
+      subjectName: missionSessionsTable.subjectName,
+      date: missionSessionsTable.date,
+      totalAnswered: missionSessionsTable.totalAnswered,
+      correctCount: missionSessionsTable.correctCount,
+      score: missionSessionsTable.score,
+      grade: missionSessionsTable.grade,
+      passed: missionSessionsTable.passed,
+      completedAt: missionSessionsTable.completedAt,
+    })
+    .from(missionSessionsTable)
+    .where(eq(missionSessionsTable.userId, String(user.id)))
+    .orderBy(desc(missionSessionsTable.completedAt))
+    .limit(limit);
+
+  res.json({ sessions });
 });
 
 export default router;
