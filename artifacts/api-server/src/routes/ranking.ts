@@ -1,10 +1,17 @@
 import { Router } from "express";
 import { requireAuth, getAuth } from "@clerk/express";
 import { db } from "@workspace/db";
-import { usersTable, userAnswersTable } from "@workspace/db";
-import { eq, desc, sql, gte, gt, inArray } from "drizzle-orm";
+import { usersTable } from "@workspace/db";
+import { eq, desc, sql, gt, inArray } from "drizzle-orm";
 
 const router = Router();
+
+/**
+ * Weekly points = sum from ALL point-earning sources in the past 7 days:
+ *  1. user_answers.points_earned (correct question answers)
+ *  2. simulations.correct_count * 10 (completed simulations)
+ *  3. daily_challenge_completions × daily_challenges.points_reward (correct daily challenges)
+ */
 
 // GET /api/ranking
 router.get("/ranking", requireAuth(), async (req, res) => {
@@ -12,61 +19,75 @@ router.get("/ranking", requireAuth(), async (req, res) => {
   const [currentUser] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!currentUser) return res.status(404).json({ error: "User not found" });
 
-  // All-time ranking: top 10 by users.points
-  const allTimeTop = await db.select({
-    id: usersTable.id,
-    name: usersTable.name,
-    avatarUrl: usersTable.avatarUrl,
-    points: usersTable.points,
-  }).from(usersTable).orderBy(desc(usersTable.points)).limit(10);
-
-  // True all-time rank for current user: COUNT of users with strictly more points + 1
-  const [{ allTimeRank }] = await db.select({
-    allTimeRank: sql<number>`cast(count(*) + 1 as integer)`,
-  }).from(usersTable).where(gt(usersTable.points, currentUser.points));
-
-  // Weekly ranking: sum pointsEarned from user_answers in the last 7 days
   const weekStart = new Date();
   weekStart.setDate(weekStart.getDate() - 7);
   weekStart.setHours(0, 0, 0, 0);
 
-  // Top 10 weekly (including current user — resolved later)
-  const weeklyRaw = await db.select({
-    userId: userAnswersTable.userId,
-    weeklyPoints: sql<number>`cast(sum(${userAnswersTable.pointsEarned}) as integer)`,
-  })
-    .from(userAnswersTable)
-    .where(gte(userAnswersTable.createdAt, weekStart))
-    .groupBy(userAnswersTable.userId)
-    .orderBy(desc(sql`sum(${userAnswersTable.pointsEarned})`))
-    .limit(10);
+  // --- WEEKLY RANKING ---
+  // Top 10 weekly: union all point sources with timestamps
+  const weeklyTopResult = await db.execute(sql`
+    SELECT user_id, CAST(SUM(pts) AS INTEGER) AS weekly_points
+    FROM (
+      SELECT user_id, COALESCE(points_earned, 0) AS pts
+        FROM user_answers WHERE created_at >= ${weekStart}
+      UNION ALL
+      SELECT user_id, COALESCE(correct_count, 0) * 10 AS pts
+        FROM simulations WHERE completed_at >= ${weekStart} AND status = 'completed'
+      UNION ALL
+      SELECT dcc.user_id, dc.points_reward AS pts
+        FROM daily_challenge_completions dcc
+        JOIN daily_challenges dc ON dc.id = dcc.challenge_id
+        WHERE dcc.completed_at >= ${weekStart} AND dcc.correct = true
+    ) sub
+    GROUP BY user_id
+    ORDER BY weekly_points DESC
+    LIMIT 10
+  `);
+  const weeklyTopRows = weeklyTopResult.rows as Array<{ user_id: number; weekly_points: number }>;
 
-  // Current user's weekly points (needed for true rank even if outside top 10)
-  const [userWeeklyRow] = await db.select({
-    weeklyPoints: sql<number>`cast(coalesce(sum(${userAnswersTable.pointsEarned}), 0) as integer)`,
-  })
-    .from(userAnswersTable)
-    .where(sql`${userAnswersTable.userId} = ${currentUser.id} AND ${userAnswersTable.createdAt} >= ${weekStart}`);
+  // Current user's own weekly points (may be 0 if inactive)
+  const userWeeklyResult = await db.execute(sql`
+    SELECT CAST(COALESCE(SUM(pts), 0) AS INTEGER) AS weekly_points
+    FROM (
+      SELECT COALESCE(points_earned, 0) AS pts
+        FROM user_answers WHERE user_id = ${currentUser.id} AND created_at >= ${weekStart}
+      UNION ALL
+      SELECT COALESCE(correct_count, 0) * 10 AS pts
+        FROM simulations WHERE user_id = ${currentUser.id} AND completed_at >= ${weekStart} AND status = 'completed'
+      UNION ALL
+      SELECT dc.points_reward AS pts
+        FROM daily_challenge_completions dcc
+        JOIN daily_challenges dc ON dc.id = dcc.challenge_id
+        WHERE dcc.user_id = ${currentUser.id} AND dcc.completed_at >= ${weekStart} AND dcc.correct = true
+    ) sub
+  `);
+  const userWeeklyPoints = Number((userWeeklyResult.rows[0] as any)?.weekly_points ?? 0);
 
-  const userWeeklyPoints = userWeeklyRow?.weeklyPoints ?? 0;
+  // True weekly rank: count users with strictly more weekly points than current user
+  let userWeeklyPosition: number | null = null;
+  if (userWeeklyPoints > 0) {
+    const weeklyRankResult = await db.execute(sql`
+      SELECT CAST(COUNT(*) + 1 AS INTEGER) AS rank
+      FROM (
+        SELECT user_id, SUM(pts) AS total
+        FROM (
+          SELECT user_id, COALESCE(points_earned, 0) AS pts FROM user_answers WHERE created_at >= ${weekStart}
+          UNION ALL
+          SELECT user_id, COALESCE(correct_count, 0) * 10 AS pts FROM simulations WHERE completed_at >= ${weekStart} AND status = 'completed'
+          UNION ALL
+          SELECT dcc.user_id, dc.points_reward AS pts FROM daily_challenge_completions dcc
+            JOIN daily_challenges dc ON dc.id = dcc.challenge_id
+            WHERE dcc.completed_at >= ${weekStart} AND dcc.correct = true
+        ) sub
+        GROUP BY user_id
+        HAVING SUM(pts) > ${userWeeklyPoints}
+      ) ranked
+    `);
+    userWeeklyPosition = Number((weeklyRankResult.rows[0] as any)?.rank ?? 1);
+  }
 
-  // True weekly rank: COUNT of users with strictly more weekly points + 1
-  const [{ weeklyRankCount }] = await db.select({
-    weeklyRankCount: sql<number>`cast(count(*) + 1 as integer)`,
-  }).from(
-    db.select({
-      userId: userAnswersTable.userId,
-      total: sql<number>`sum(${userAnswersTable.pointsEarned})`,
-    })
-      .from(userAnswersTable)
-      .where(gte(userAnswersTable.createdAt, weekStart))
-      .groupBy(userAnswersTable.userId)
-      .having(sql`sum(${userAnswersTable.pointsEarned}) > ${userWeeklyPoints}`)
-      .as("sub")
-  );
-
-  // Fetch user info for top 10 weekly
-  const weeklyUserIds = weeklyRaw.map(r => r.userId);
+  // Fetch user info for weekly top 10
+  const weeklyUserIds = weeklyTopRows.map(r => r.user_id);
   const weeklyUsers = weeklyUserIds.length > 0
     ? await db.select({ id: usersTable.id, name: usersTable.name, avatarUrl: usersTable.avatarUrl })
         .from(usersTable)
@@ -74,6 +95,20 @@ router.get("/ranking", requireAuth(), async (req, res) => {
     : [];
   const weeklyUserMap = new Map(weeklyUsers.map(u => [u.id, u]));
 
+  // --- ALL-TIME RANKING ---
+  const allTimeTop = await db.select({
+    id: usersTable.id,
+    name: usersTable.name,
+    avatarUrl: usersTable.avatarUrl,
+    points: usersTable.points,
+  }).from(usersTable).orderBy(desc(usersTable.points)).limit(10);
+
+  // True all-time rank: count users with strictly more points
+  const [{ allTimeRank }] = await db.select({
+    allTimeRank: sql<number>`cast(count(*) + 1 as integer)`,
+  }).from(usersTable).where(gt(usersTable.points, currentUser.points));
+
+  // --- BUILD RESPONSE ---
   type RankingEntry = {
     rank: number;
     name: string;
@@ -82,14 +117,14 @@ router.get("/ranking", requireAuth(), async (req, res) => {
     isCurrentUser: boolean;
   };
 
-  const weekly: RankingEntry[] = weeklyRaw.map((r, i) => {
-    const u = weeklyUserMap.get(r.userId);
+  const weekly: RankingEntry[] = weeklyTopRows.map((r, i) => {
+    const u = weeklyUserMap.get(r.user_id);
     return {
       rank: i + 1,
       name: u?.name ?? "Aluno",
-      points: r.weeklyPoints ?? 0,
+      points: r.weekly_points ?? 0,
       avatarUrl: u?.avatarUrl ?? null,
-      isCurrentUser: r.userId === currentUser.id,
+      isCurrentUser: r.user_id === currentUser.id,
     };
   });
 
@@ -101,15 +136,11 @@ router.get("/ranking", requireAuth(), async (req, res) => {
     isCurrentUser: u.id === currentUser.id,
   }));
 
-  // If user has no weekly points, weeklyRank is null (they're not on the board)
-  const userWeeklyPosition = userWeeklyPoints > 0 ? weeklyRankCount : null;
-  const userAllTimePosition = allTimeRank;
-
   return res.json({
     weekly,
     allTime,
     userWeeklyPosition,
-    userAllTimePosition,
+    userAllTimePosition: allTimeRank,
     userWeeklyPoints,
     userAllTimePoints: currentUser.points,
   });
