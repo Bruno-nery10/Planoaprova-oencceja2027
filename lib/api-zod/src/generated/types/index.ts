@@ -7,7 +7,9 @@
  */
 
 export * from './achievement';
+export * from './adminEssayRecord';
 export * from './adminQuestionInput';
+export * from './adminSimulationRecord';
 export * from './adminStats';
 export * from './aiConversation';
 export * from './aiConversationWithMessages';

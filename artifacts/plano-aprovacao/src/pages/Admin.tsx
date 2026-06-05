@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   Users, BookOpen, Target, PenTool, Plus, Search, X,
-  TrendingUp, Activity, ChevronRight, Award, Flame,
+  TrendingUp, Activity, ChevronRight, Award, Flame, Clock, FileText,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,16 @@ function StatCard({ label, value, icon: Icon, color, sub }: any) {
   );
 }
 
+function formatDate(iso: string | null | undefined) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+function formatDateTime(iso: string | null | undefined) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
 function StudentDetailModal({ studentId, open, onClose }: { studentId: number; open: boolean; onClose: () => void }) {
   const { data: stats, isLoading } = useGetAdminUserStats(studentId);
 
@@ -64,9 +74,10 @@ function StudentDetailModal({ studentId, open, onClose }: { studentId: number; o
           </div>
         ) : stats ? (
           <div className="space-y-6">
-            <p className="text-sm text-muted-foreground">
-              {stats.email} · Cadastrado em {new Date(stats.createdAt).toLocaleDateString("pt-BR")}
-            </p>
+            <div className="text-sm text-muted-foreground space-y-0.5">
+              <p>{stats.email}</p>
+              <p>Cadastro: {formatDate(stats.createdAt)} · Último acesso: {formatDateTime(stats.lastAccessAt)}</p>
+            </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="rounded-xl bg-primary/10 p-3 text-center">
@@ -90,7 +101,7 @@ function StudentDetailModal({ studentId, open, onClose }: { studentId: number; o
             <div className="flex items-center gap-3 p-3 rounded-xl bg-orange-50 border border-orange-200">
               <Flame className="w-5 h-5 text-orange-500 flex-shrink-0" />
               <span className="text-sm font-medium text-orange-800">
-                Sequência atual: <strong>{stats.streak} dia{stats.streak !== 1 ? "s" : ""}</strong>
+                Sequência: <strong>{stats.streak} dia{stats.streak !== 1 ? "s" : ""} consecutivos</strong>
               </span>
               <span className="ml-auto text-sm text-muted-foreground font-mono">{stats.points} pts</span>
             </div>
@@ -112,6 +123,62 @@ function StudentDetailModal({ studentId, open, onClose }: { studentId: number; o
                         </span>
                       </div>
                       <Progress value={r.correctRate} className="h-2" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {stats.recentSimulations.length > 0 && (
+              <div>
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <Target className="w-4 h-4" /> Histórico de Simulados
+                </h3>
+                <div className="space-y-2">
+                  {stats.recentSimulations.map(s => (
+                    <div key={s.id} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+                      <div className="flex items-center gap-2">
+                        <Badge variant={s.status === "completed" ? "default" : "outline"} className="text-[10px]">
+                          {s.status === "completed" ? "Concluído" : "Em andamento"}
+                        </Badge>
+                        <span className="text-muted-foreground">{s.level}</span>
+                      </div>
+                      <div className="text-right">
+                        {s.correctCount != null && s.score != null ? (
+                          <span className="font-medium">{s.correctCount}/{s.totalQuestions} · {s.score.toFixed(0)}%</span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                        <p className="text-xs text-muted-foreground">{formatDate(s.completedAt)}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {stats.recentEssays.length > 0 && (
+              <div>
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <FileText className="w-4 h-4" /> Histórico de Redações
+                </h3>
+                <div className="space-y-2">
+                  {stats.recentEssays.map(e => (
+                    <div key={e.id} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+                      <div className="flex items-center gap-2">
+                        <Badge variant={e.status === "corrected" ? "default" : "outline"} className="text-[10px]">
+                          {e.status === "corrected" ? "Corrigida" : "Pendente"}
+                        </Badge>
+                        <span className="text-muted-foreground">{e.wordCount} palavras</span>
+                      </div>
+                      <div className="text-right">
+                        {e.score != null ? (
+                          <span className="font-medium">{e.score.toFixed(0)}/1000</span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                        <p className="text-xs text-muted-foreground">{formatDate(e.createdAt)}</p>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -310,6 +377,7 @@ export default function Admin() {
                       <th className="text-left p-4 font-medium text-muted-foreground hidden sm:table-cell">Acerto</th>
                       <th className="text-left p-4 font-medium text-muted-foreground">Pontos</th>
                       <th className="text-left p-4 font-medium text-muted-foreground hidden lg:table-cell">Cadastro</th>
+                      <th className="text-left p-4 font-medium text-muted-foreground hidden xl:table-cell">Último Acesso</th>
                       <th className="p-4" />
                     </tr>
                   </thead>
@@ -343,7 +411,15 @@ export default function Admin() {
                         </td>
                         <td className="p-4 font-mono">{student.totalPoints}</td>
                         <td className="p-4 text-muted-foreground text-xs hidden lg:table-cell">
-                          {new Date(student.createdAt).toLocaleDateString("pt-BR")}
+                          {formatDate(student.createdAt)}
+                        </td>
+                        <td className="p-4 text-muted-foreground text-xs hidden xl:table-cell">
+                          {student.lastAccessAt ? (
+                            <span className="flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              {formatDate(student.lastAccessAt)}
+                            </span>
+                          ) : "Nunca"}
                         </td>
                         <td className="p-4 text-muted-foreground">
                           <ChevronRight className="w-4 h-4" />
@@ -351,7 +427,7 @@ export default function Admin() {
                       </tr>
                     )) : (
                       <tr>
-                        <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                        <td colSpan={9} className="p-8 text-center text-muted-foreground">
                           {debouncedSearch ? `Nenhum aluno encontrado para "${debouncedSearch}".` : "Nenhum aluno cadastrado."}
                         </td>
                       </tr>

@@ -19,4 +19,6 @@ export interface StudentSummary {
   simulationsCompleted: number;
   totalPoints: number;
   createdAt: string;
+  /** @nullable */
+  lastAccessAt?: string | null;
 }

@@ -5,6 +5,8 @@
  * Plano Aprovação API
  * OpenAPI spec version: 0.1.0
  */
+import type { AdminEssayRecord } from './adminEssayRecord';
+import type { AdminSimulationRecord } from './adminSimulationRecord';
 import type { StudentRoomProgress } from './studentRoomProgress';
 import type { StudentUnlockedAchievement } from './studentUnlockedAchievement';
 
@@ -18,6 +20,8 @@ export interface StudentDetailedStats {
   level?: string | null;
   points: number;
   createdAt: string;
+  /** @nullable */
+  lastAccessAt?: string | null;
   questionsAnswered: number;
   correctRate: number;
   simulationsCompleted: number;
@@ -25,4 +29,6 @@ export interface StudentDetailedStats {
   streak: number;
   roomProgress: StudentRoomProgress[];
   achievements: StudentUnlockedAchievement[];
+  recentSimulations: AdminSimulationRecord[];
+  recentEssays: AdminEssayRecord[];
 }

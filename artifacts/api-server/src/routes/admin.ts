@@ -54,7 +54,6 @@ function computeStreak(answers: Array<{ createdAt: Date }>): number {
 router.get("/admin/stats", requireAuth(), async (req, res) => {
   if (!await requireAdmin(req, res)) return;
 
-  const [{ value: totalStudents }] = await db.select({ value: count() }).from(usersTable);
   const [{ value: totalQuestions }] = await db.select({ value: count() }).from(questionsTable);
   const [{ value: totalSimulations }] = await db.select({ value: count() }).from(simulationsTable);
   const [{ value: totalEssays }] = await db.select({ value: count() }).from(essaysTable);
@@ -86,7 +85,7 @@ router.get("/admin/stats", requireAuth(), async (req, res) => {
   const emStudents = students.filter(u => u.level === "EM").length;
 
   return res.json({
-    totalStudents: Number(totalStudents),
+    totalStudents: students.length,
     totalQuestions: Number(totalQuestions),
     totalSimulations: Number(totalSimulations),
     totalEssays: Number(totalEssays),
@@ -125,6 +124,12 @@ router.get("/admin/students", requireAuth(), async (req, res) => {
   const completedSims = await db.select({ userId: simulationsTable.userId })
     .from(simulationsTable).where(eq(simulationsTable.status, "completed"));
 
+  const allAnswersWithDate = await db.select({
+    userId: userAnswersTable.userId,
+    correct: userAnswersTable.correct,
+    createdAt: userAnswersTable.createdAt,
+  }).from(userAnswersTable);
+
   const result = page.map(u => {
     const userAnswers = allAnswers.filter(a => a.userId === u.id);
     const correctAnswers = userAnswers.filter(a => a.correct).length;
@@ -132,6 +137,13 @@ router.get("/admin/students", requireAuth(), async (req, res) => {
       ? parseFloat(((correctAnswers / userAnswers.length) * 100).toFixed(1))
       : 0;
     const simulationsCompleted = completedSims.filter(s => s.userId === u.id).length;
+
+    const userAnswerDates = allAnswersWithDate
+      .filter(a => a.userId === u.id)
+      .map(a => new Date(a.createdAt).getTime());
+    const lastAccessAt = userAnswerDates.length > 0
+      ? new Date(Math.max(...userAnswerDates)).toISOString()
+      : null;
 
     return {
       id: u.id,
@@ -144,6 +156,7 @@ router.get("/admin/students", requireAuth(), async (req, res) => {
       simulationsCompleted,
       totalPoints: u.points,
       createdAt: u.createdAt.toISOString(),
+      lastAccessAt,
     };
   });
 
@@ -167,14 +180,20 @@ router.get("/admin/users/:id/stats", requireAuth(), async (req, res) => {
     ? parseFloat(((correctAnswers / questionsAnswered) * 100).toFixed(1))
     : 0;
 
-  const completedSims = await db.select().from(simulationsTable)
-    .where(and(eq(simulationsTable.userId, userId), eq(simulationsTable.status, "completed")));
+  const allSims = await db.select().from(simulationsTable)
+    .where(eq(simulationsTable.userId, userId));
+  const completedSims = allSims.filter(s => s.status === "completed");
   const simulationsCompleted = completedSims.length;
 
-  const [{ value: essaysCount }] = await db.select({ value: count() }).from(essaysTable)
+  const userEssays = await db.select().from(essaysTable)
     .where(eq(essaysTable.userId, userId));
+  const essaysSubmitted = userEssays.length;
 
   const streak = computeStreak(allAnswers.map(a => ({ createdAt: new Date(a.createdAt) })));
+
+  const lastAccessAt = allAnswers.length > 0
+    ? new Date(Math.max(...allAnswers.map(a => new Date(a.createdAt).getTime()))).toISOString()
+    : null;
 
   const rooms = user.level
     ? await db.select().from(roomsTable).where(eq(roomsTable.level, user.level))
@@ -218,6 +237,30 @@ router.get("/admin/users/:id/stats", requireAuth(), async (req, res) => {
     };
   });
 
+  const recentSimulations = [...allSims]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 10)
+    .map(s => ({
+      id: s.id,
+      level: s.level,
+      status: s.status,
+      score: s.score ?? null,
+      correctCount: s.correctCount ?? null,
+      totalQuestions: s.totalQuestions,
+      completedAt: s.completedAt ? s.completedAt.toISOString() : null,
+    }));
+
+  const recentEssays = [...userEssays]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 10)
+    .map(e => ({
+      id: e.id,
+      status: e.status,
+      score: e.score ?? null,
+      wordCount: e.wordCount,
+      createdAt: e.createdAt.toISOString(),
+    }));
+
   return res.json({
     id: user.id,
     name: user.name,
@@ -226,13 +269,16 @@ router.get("/admin/users/:id/stats", requireAuth(), async (req, res) => {
     level: user.level ?? null,
     points: user.points,
     createdAt: user.createdAt.toISOString(),
+    lastAccessAt,
     questionsAnswered,
     correctRate,
     simulationsCompleted,
-    essaysSubmitted: Number(essaysCount),
+    essaysSubmitted,
     streak,
     roomProgress,
     achievements,
+    recentSimulations,
+    recentEssays,
   });
 });
 

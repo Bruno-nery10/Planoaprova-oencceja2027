@@ -570,7 +570,8 @@ export const ListStudentsResponse = zod.object({
   "correctRate": zod.number(),
   "simulationsCompleted": zod.number(),
   "totalPoints": zod.number(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "lastAccessAt": zod.string().nullish()
 })),
   "total": zod.number()
 })
@@ -591,6 +592,7 @@ export const GetAdminUserStatsResponse = zod.object({
   "level": zod.string().nullish(),
   "points": zod.number(),
   "createdAt": zod.string(),
+  "lastAccessAt": zod.string().nullish(),
   "questionsAnswered": zod.number(),
   "correctRate": zod.number(),
   "simulationsCompleted": zod.number(),
@@ -609,6 +611,22 @@ export const GetAdminUserStatsResponse = zod.object({
   "description": zod.string(),
   "icon": zod.string(),
   "unlockedAt": zod.string()
+})),
+  "recentSimulations": zod.array(zod.object({
+  "id": zod.number(),
+  "level": zod.string(),
+  "status": zod.string(),
+  "score": zod.number().nullable(),
+  "correctCount": zod.number().nullable(),
+  "totalQuestions": zod.number(),
+  "completedAt": zod.string().nullable()
+})),
+  "recentEssays": zod.array(zod.object({
+  "id": zod.number(),
+  "status": zod.string(),
+  "score": zod.number().nullable(),
+  "wordCount": zod.number(),
+  "createdAt": zod.string()
 }))
 })
 

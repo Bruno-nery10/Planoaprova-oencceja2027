@@ -1332,6 +1332,8 @@ components:
           type: integer
         createdAt:
           type: string
+        lastAccessAt:
+          type: ["string", "null"]
 
     StudentsPage:
       type: object
@@ -1374,9 +1376,43 @@ components:
         unlockedAt:
           type: string
 
+    AdminSimulationRecord:
+      type: object
+      required: [id, level, status, score, correctCount, totalQuestions, completedAt]
+      properties:
+        id:
+          type: integer
+        level:
+          type: string
+        status:
+          type: string
+        score:
+          type: ["number", "null"]
+        correctCount:
+          type: ["integer", "null"]
+        totalQuestions:
+          type: integer
+        completedAt:
+          type: ["string", "null"]
+
+    AdminEssayRecord:
+      type: object
+      required: [id, status, score, wordCount, createdAt]
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+        score:
+          type: ["number", "null"]
+        wordCount:
+          type: integer
+        createdAt:
+          type: string
+
     StudentDetailedStats:
       type: object
-      required: [id, name, email, points, createdAt, questionsAnswered, correctRate, simulationsCompleted, essaysSubmitted, streak, roomProgress, achievements]
+      required: [id, name, email, points, createdAt, questionsAnswered, correctRate, simulationsCompleted, essaysSubmitted, streak, roomProgress, achievements, recentSimulations, recentEssays]
       properties:
         id:
           type: integer
@@ -1392,6 +1428,8 @@ components:
           type: integer
         createdAt:
           type: string
+        lastAccessAt:
+          type: ["string", "null"]
         questionsAnswered:
           type: integer
         correctRate:
@@ -1410,6 +1448,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StudentUnlockedAchievement"
+        recentSimulations:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminSimulationRecord"
+        recentEssays:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminEssayRecord"
 
     AdminQuestionInput:
       type: object

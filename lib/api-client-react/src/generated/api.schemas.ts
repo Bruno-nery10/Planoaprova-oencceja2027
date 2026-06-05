@@ -361,6 +361,8 @@ export interface StudentSummary {
   simulationsCompleted: number;
   totalPoints: number;
   createdAt: string;
+  /** @nullable */
+  lastAccessAt?: string | null;
 }
 
 export interface StudentsPage {
@@ -384,6 +386,28 @@ export interface StudentUnlockedAchievement {
   unlockedAt: string;
 }
 
+export interface AdminSimulationRecord {
+  id: number;
+  level: string;
+  status: string;
+  /** @nullable */
+  score: number | null;
+  /** @nullable */
+  correctCount: number | null;
+  totalQuestions: number;
+  /** @nullable */
+  completedAt: string | null;
+}
+
+export interface AdminEssayRecord {
+  id: number;
+  status: string;
+  /** @nullable */
+  score: number | null;
+  wordCount: number;
+  createdAt: string;
+}
+
 export interface StudentDetailedStats {
   id: number;
   name: string;
@@ -394,6 +418,8 @@ export interface StudentDetailedStats {
   level?: string | null;
   points: number;
   createdAt: string;
+  /** @nullable */
+  lastAccessAt?: string | null;
   questionsAnswered: number;
   correctRate: number;
   simulationsCompleted: number;
@@ -401,6 +427,8 @@ export interface StudentDetailedStats {
   streak: number;
   roomProgress: StudentRoomProgress[];
   achievements: StudentUnlockedAchievement[];
+  recentSimulations: AdminSimulationRecord[];
+  recentEssays: AdminEssayRecord[];
 }
 
 export interface AdminQuestionInput {
