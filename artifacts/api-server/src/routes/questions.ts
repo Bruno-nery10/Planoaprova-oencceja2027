@@ -2,16 +2,13 @@ import { Router } from "express";
 import { requireAuth, getAuth } from "@clerk/express";
 import { db } from "@workspace/db";
 import { questionsTable, userAnswersTable, usersTable, achievementsTable, userAchievementsTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { AnswerQuestionBody } from "@workspace/api-zod";
+import { computeUserStreaks, unlockStreakAchievements } from "../utils/streakUtils";
 
 const router = Router();
 
-// Only unlocks question-count achievements here.
-// Streak achievements are intentionally checked only in dashboard/stats so that
-// newStreakMilestone is returned on the *first* dashboard load after hitting the milestone,
-// allowing the frontend to show the congratulatory banner.
-async function checkAndUnlockAchievements(userId: number, totalAnswers: number) {
+async function checkAndUnlockQuestionAchievements(userId: number, totalAnswers: number) {
   const milestones: Record<number, string> = {
     1: "first_question",
     100: "100_questions",
@@ -63,8 +60,13 @@ router.post("/questions/:id/answer", requireAuth(), async (req, res) => {
     await db.update(usersTable).set({ points: user.points + pointsEarned }).where(eq(usersTable.id, user.id));
   }
 
-  const totalAnswers = await db.select().from(userAnswersTable).where(eq(userAnswersTable.userId, user.id));
-  await checkAndUnlockAchievements(user.id, totalAnswers.length);
+  // Count total answers for question-count achievements
+  const totalAnswersRows = await db.select().from(userAnswersTable).where(eq(userAnswersTable.userId, user.id));
+  await checkAndUnlockQuestionAchievements(user.id, totalAnswersRows.length);
+
+  // Check and unlock streak achievements immediately after qualifying activity
+  const { current } = await computeUserStreaks(user.id);
+  await unlockStreakAchievements(user.id, current).catch(() => {});
 
   return res.json({
     correct,

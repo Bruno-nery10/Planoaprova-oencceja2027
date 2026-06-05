@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { requireAuth, getAuth } from "@clerk/express";
 import { db } from "@workspace/db";
-import { userAnswersTable, usersTable, roomsTable, questionsTable, simulationsTable, achievementsTable, userAchievementsTable } from "@workspace/db";
+import { userAnswersTable, usersTable, roomsTable, questionsTable, simulationsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
+import { computeUserStreaks, unlockStreakAchievements, recentlyUnlockedStreakMilestone } from "../utils/streakUtils";
 
 const router = Router();
 
@@ -16,67 +17,6 @@ const MOTIVATIONAL_PHRASES = [
   "O certificado do Encceja é o início de uma nova vida. Você consegue!",
   "Não é sobre ser o mais inteligente, é sobre ser o mais persistente.",
 ];
-
-function computeStreaks(answers: Array<{ createdAt: Date }>): { current: number; best: number } {
-  const daySet = new Set(answers.map(a => new Date(a.createdAt).toISOString().split("T")[0] as string));
-  const sortedDays = [...daySet].sort();
-
-  // Current streak (counting backwards from today)
-  let current = 0;
-  const today = new Date();
-  for (let i = 0; i < 60; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    if (daySet.has(d.toISOString().split("T")[0]!)) current++;
-    else break;
-  }
-
-  // Best streak (longest consecutive run in history)
-  let best = sortedDays.length > 0 ? 1 : 0;
-  let temp = sortedDays.length > 0 ? 1 : 0;
-  for (let i = 1; i < sortedDays.length; i++) {
-    const prev = new Date(sortedDays[i - 1]!);
-    const curr = new Date(sortedDays[i]!);
-    const diffDays = Math.round((curr.getTime() - prev.getTime()) / 86400000);
-    if (diffDays === 1) {
-      temp++;
-      if (temp > best) best = temp;
-    } else {
-      temp = 1;
-    }
-  }
-
-  return { current, best: Math.max(current, best) };
-}
-
-// Returns the newly unlocked milestone (days) if one was just unlocked, or null
-async function checkAndUnlockStreakAchievements(userId: number, currentStreak: number): Promise<number | null> {
-  const STREAK_MILESTONES: Array<{ days: number; condition: string }> = [
-    { days: 7, condition: "7_day_streak" },
-    { days: 14, condition: "14_day_streak" },
-    { days: 30, condition: "30_day_streak" },
-  ];
-
-  const unlockedIds = (await db.select({ achievementId: userAchievementsTable.achievementId })
-    .from(userAchievementsTable)
-    .where(eq(userAchievementsTable.userId, userId))).map(r => r.achievementId);
-
-  let newlyUnlocked: number | null = null;
-
-  for (const { days, condition } of STREAK_MILESTONES) {
-    if (currentStreak >= days) {
-      const [achievement] = await db.select().from(achievementsTable).where(eq(achievementsTable.condition, condition)).limit(1);
-      if (achievement && !unlockedIds.includes(achievement.id)) {
-        await db.insert(userAchievementsTable).values({ userId, achievementId: achievement.id });
-        unlockedIds.push(achievement.id);
-        // Track the highest newly unlocked milestone
-        if (newlyUnlocked === null || days > newlyUnlocked) newlyUnlocked = days;
-      }
-    }
-  }
-
-  return newlyUnlocked;
-}
 
 // GET /api/dashboard/stats
 router.get("/dashboard/stats", requireAuth(), async (req, res) => {
@@ -93,18 +33,20 @@ router.get("/dashboard/stats", requireAuth(), async (req, res) => {
   const sims = await db.select().from(simulationsTable)
     .where(and(eq(simulationsTable.userId, user.id), eq(simulationsTable.status, "completed")));
 
-  const { current: currentStreak, best: bestStreak } = computeStreaks(answers);
+  // Streak includes both answer dates AND daily challenge completion dates
+  const { current: currentStreak, best: bestStreak } = await computeUserStreaks(user.id);
 
-  // Check and auto-unlock streak achievements; capture newly unlocked milestone
-  let newStreakMilestone: number | null = null;
+  // Also unlock streak achievements on dashboard load (idempotent with unlock at answer time)
   if (currentStreak > 0) {
-    newStreakMilestone = await checkAndUnlockStreakAchievements(user.id, currentStreak).catch(() => null);
+    await unlockStreakAchievements(user.id, currentStreak).catch(() => {});
   }
+
+  // Banner signal: was a streak achievement unlocked in the past 60 minutes?
+  const newStreakMilestone = await recentlyUnlockedStreakMilestone(user.id, 60).catch(() => null);
 
   const motivationalPhrase = MOTIVATIONAL_PHRASES[Math.floor(Math.random() * MOTIVATIONAL_PHRASES.length)];
   const pointsToApproval = Math.max(0, 500 - user.points);
 
-  // Next streak milestone
   const MILESTONES = [7, 14, 30];
   const nextMilestone = MILESTONES.find(m => m > currentStreak) ?? null;
 

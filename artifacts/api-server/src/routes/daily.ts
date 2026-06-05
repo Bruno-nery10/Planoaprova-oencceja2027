@@ -4,6 +4,7 @@ import { db } from "@workspace/db";
 import { dailyChallengesTable, dailyChallengeCompletionsTable, usersTable, questionsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { AnswerDailyChallengeBody } from "@workspace/api-zod";
+import { computeUserStreaks, unlockStreakAchievements } from "../utils/streakUtils";
 
 const router = Router();
 
@@ -86,6 +87,10 @@ router.post("/daily-challenge/answer", requireAuth(), async (req, res) => {
     if (correct) {
       await db.update(usersTable).set({ points: user.points + pointsEarned }).where(eq(usersTable.id, user.id));
     }
+
+    // Check and unlock streak achievements immediately after daily challenge completion
+    const { current } = await computeUserStreaks(user.id);
+    await unlockStreakAchievements(user.id, current).catch(() => {});
   }
 
   return res.json({
