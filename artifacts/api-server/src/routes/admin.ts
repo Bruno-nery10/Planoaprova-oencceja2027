@@ -13,7 +13,7 @@ import {
   achievementsTable,
   userAchievementsTable,
 } from "@workspace/db";
-import { eq, count, sql, and } from "drizzle-orm";
+import { eq, count, sql, and, or } from "drizzle-orm";
 import { AdminCreateQuestionBody, AdminCreateEssayThemeBody, ListStudentsQueryParams } from "@workspace/api-zod";
 
 const router = Router();
@@ -72,14 +72,20 @@ router.post("/admin/session", async (req, res) => {
   return res.json({ success: true });
 });
 
-// POST /api/admin/fix-names — batch-update users whose name is "Aluno" from Clerk
+// POST /api/admin/fix-names — batch-update users whose name is "Aluno"/blank from Clerk
 router.post("/admin/fix-names", async (req, res) => {
   if (!(await requireAdmin(req, res))) return;
 
   const usersToFix = await db
-    .select({ id: usersTable.id, clerkId: usersTable.clerkId, email: usersTable.email })
+    .select({ id: usersTable.id, clerkId: usersTable.clerkId, email: usersTable.email, avatarUrl: usersTable.avatarUrl })
     .from(usersTable)
-    .where(eq(usersTable.name, "Aluno"));
+    .where(
+      or(
+        eq(usersTable.name, "Aluno"),
+        eq(usersTable.name, ""),
+        sql`trim(${usersTable.name}) = ''`
+      )
+    );
 
   let updated = 0;
   let skipped = 0;
@@ -94,8 +100,13 @@ router.post("/admin/fix-names", async (req, res) => {
       const primaryEmailObj = clerkUser.emailAddresses.find(
         (e) => e.id === clerkUser.primaryEmailAddressId
       );
-      const email = primaryEmailObj?.emailAddress || clerkUser.emailAddresses[0]?.emailAddress || user.email;
-      const avatarUrl = clerkUser.imageUrl || null;
+      const clerkEmail = primaryEmailObj?.emailAddress || clerkUser.emailAddresses[0]?.emailAddress;
+      // Only overwrite email if current is a placeholder
+      const email = (!user.email || user.email.endsWith("@placeholder.com")) && clerkEmail
+        ? clerkEmail
+        : user.email;
+      // Only set avatarUrl if not already stored
+      const avatarUrl = user.avatarUrl || clerkUser.imageUrl || null;
 
       await db.update(usersTable).set({ name, email, avatarUrl }).where(eq(usersTable.id, user.id));
       updated++;

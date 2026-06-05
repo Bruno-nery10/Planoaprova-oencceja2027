@@ -1,9 +1,13 @@
 import { createClerkClient } from "@clerk/express";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db";
-import { eq, or, isNull } from "drizzle-orm";
+import { eq, or, isNull, sql } from "drizzle-orm";
 
 const clerkClient = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
+
+function isPlaceholderEmail(email: string) {
+  return !email || email.endsWith("@placeholder.com");
+}
 
 async function main() {
   console.log("🔍 Buscando usuários com nome genérico...");
@@ -11,7 +15,14 @@ async function main() {
   const users = await db
     .select()
     .from(usersTable)
-    .where(or(eq(usersTable.name, "Aluno"), isNull(usersTable.name as any)));
+    .where(
+      or(
+        eq(usersTable.name, "Aluno"),
+        eq(usersTable.name, ""),
+        isNull(usersTable.name as any),
+        sql`trim(${usersTable.name}) = ''`
+      )
+    );
 
   console.log(`📋 ${users.length} usuário(s) encontrado(s) para atualizar.`);
 
@@ -29,7 +40,7 @@ async function main() {
         .trim();
 
       if (!name) {
-        console.log(`⚠️  Clerk sem nome para ${user.clerkId} — mantendo "Aluno"`);
+        console.log(`⚠️  Clerk sem nome para ${user.clerkId} — mantendo "${user.name}"`);
         skipped++;
         continue;
       }
@@ -37,12 +48,14 @@ async function main() {
       const primaryEmailObj = clerkUser.emailAddresses.find(
         (e) => e.id === clerkUser.primaryEmailAddressId
       );
-      const email =
+      const clerkEmail =
         primaryEmailObj?.emailAddress ||
-        clerkUser.emailAddresses[0]?.emailAddress ||
-        user.email;
+        clerkUser.emailAddresses[0]?.emailAddress;
 
-      const avatarUrl = clerkUser.imageUrl || user.avatarUrl;
+      // Only overwrite email if current is a placeholder; keep real emails as-is
+      const email = isPlaceholderEmail(user.email) && clerkEmail ? clerkEmail : user.email;
+      // Only update avatarUrl if not already set
+      const avatarUrl = user.avatarUrl || clerkUser.imageUrl || null;
 
       await db
         .update(usersTable)
