@@ -25,14 +25,14 @@ import { useListRooms } from "@workspace/api-client-react";
 function StatCard({ label, value, icon: Icon, color, sub }: any) {
   return (
     <Card className="border-0 shadow-sm">
-      <CardContent className="p-5 flex items-center gap-4">
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${color}`}>
-          <Icon className="w-6 h-6" />
+      <CardContent className="p-3 sm:p-4 flex items-center gap-3">
+        <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${color}`}>
+          <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
         </div>
-        <div className="min-w-0">
-          <p className="text-2xl font-bold">{value}</p>
-          <p className="text-sm text-muted-foreground leading-tight">{label}</p>
-          {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+        <div className="min-w-0 flex-1">
+          <p className="text-lg sm:text-2xl font-bold leading-tight truncate">{value}</p>
+          <p className="text-xs text-muted-foreground leading-tight line-clamp-2">{label}</p>
+          {sub && <p className="text-[10px] text-muted-foreground mt-0.5 truncate">{sub}</p>}
         </div>
       </CardContent>
     </Card>
@@ -275,53 +275,49 @@ export default function Admin() {
       </div>
 
       {statsLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[0,1,2,3].map(i => <Skeleton key={i} className="h-20 rounded-2xl" />)}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {[0,1,2,3,4,5].map(i => <Skeleton key={i} className="h-16 rounded-2xl" />)}
         </div>
       ) : (
-        <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <StatCard
-              label="Total de alunos"
-              value={stats?.totalStudents ?? 0}
-              icon={Users}
-              color="bg-primary/10 text-primary"
-              sub={`EF: ${stats?.efStudents ?? 0} · EM: ${stats?.emStudents ?? 0}`}
-            />
-            <StatCard
-              label="Ativos esta semana"
-              value={stats?.activeStudentsThisWeek ?? 0}
-              icon={Activity}
-              color="bg-green-100 text-green-600"
-            />
-            <StatCard
-              label="Média de acerto"
-              value={`${stats?.avgCorrectRate ?? 0}%`}
-              icon={TrendingUp}
-              color="bg-blue-100 text-blue-600"
-            />
-            <StatCard
-              label="Questões respondidas"
-              value={stats?.totalQuestionsAnswered ?? 0}
-              icon={BookOpen}
-              color="bg-amber-100 text-amber-600"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <StatCard
-              label="Simulados realizados"
-              value={stats?.totalSimulations ?? 0}
-              icon={Target}
-              color="bg-violet-100 text-violet-600"
-            />
-            <StatCard
-              label="Redações enviadas"
-              value={stats?.totalEssays ?? 0}
-              icon={PenTool}
-              color="bg-rose-100 text-rose-600"
-            />
-          </div>
-        </>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <StatCard
+            label="Total de alunos"
+            value={stats?.totalStudents ?? 0}
+            icon={Users}
+            color="bg-primary/10 text-primary"
+            sub={`EF: ${stats?.efStudents ?? 0} · EM: ${stats?.emStudents ?? 0}`}
+          />
+          <StatCard
+            label="Ativos esta semana"
+            value={stats?.activeStudentsThisWeek ?? 0}
+            icon={Activity}
+            color="bg-green-100 text-green-600"
+          />
+          <StatCard
+            label="Média de acerto"
+            value={`${stats?.avgCorrectRate ?? 0}%`}
+            icon={TrendingUp}
+            color="bg-blue-100 text-blue-600"
+          />
+          <StatCard
+            label="Questões respondidas"
+            value={stats?.totalQuestionsAnswered ?? 0}
+            icon={BookOpen}
+            color="bg-amber-100 text-amber-600"
+          />
+          <StatCard
+            label="Simulados realizados"
+            value={stats?.totalSimulations ?? 0}
+            icon={Target}
+            color="bg-violet-100 text-violet-600"
+          />
+          <StatCard
+            label="Redações enviadas"
+            value={stats?.totalEssays ?? 0}
+            icon={PenTool}
+            color="bg-rose-100 text-rose-600"
+          />
+        </div>
       )}
 
       <Tabs defaultValue="students">
@@ -349,7 +345,7 @@ export default function Admin() {
             )}
           </div>
 
-          <Card className="border-0 shadow-sm overflow-auto">
+          <Card className="border-0 shadow-sm">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center justify-between">
                 <span>Lista de Alunos</span>
@@ -361,7 +357,7 @@ export default function Admin() {
                 )}
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent className="p-0 overflow-x-auto">
               {studentsLoading ? (
                 <div className="p-4 space-y-3">
                   {[0,1,2,3].map(i => <Skeleton key={i} className="h-12 w-full rounded-lg" />)}
@@ -370,15 +366,14 @@ export default function Admin() {
                 <table className="w-full text-sm">
                   <thead className="border-b bg-secondary/30">
                     <tr>
-                      <th className="text-left p-4 font-medium text-muted-foreground">Nome</th>
-                      <th className="text-left p-4 font-medium text-muted-foreground hidden md:table-cell">E-mail</th>
-                      <th className="text-left p-4 font-medium text-muted-foreground">Nível</th>
-                      <th className="text-left p-4 font-medium text-muted-foreground hidden sm:table-cell">Questões</th>
-                      <th className="text-left p-4 font-medium text-muted-foreground hidden sm:table-cell">Acerto</th>
-                      <th className="text-left p-4 font-medium text-muted-foreground">Pontos</th>
-                      <th className="text-left p-4 font-medium text-muted-foreground hidden lg:table-cell">Cadastro</th>
-                      <th className="text-left p-4 font-medium text-muted-foreground hidden xl:table-cell">Último Acesso</th>
-                      <th className="p-4" />
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Nome</th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap hidden lg:table-cell">E-mail</th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Nível</th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap hidden md:table-cell">Questões</th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap hidden md:table-cell">Acerto</th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Pontos</th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap hidden xl:table-cell">Cadastro</th>
+                      <th className="px-4 py-3 w-8" />
                     </tr>
                   </thead>
                   <tbody>
@@ -388,15 +383,19 @@ export default function Admin() {
                         className="border-b hover:bg-secondary/20 transition-colors cursor-pointer"
                         onClick={() => setSelectedStudentId(student.id)}
                       >
-                        <td className="p-4 font-medium max-w-[140px] truncate">{student.name}</td>
-                        <td className="p-4 text-muted-foreground truncate max-w-[180px] hidden md:table-cell">{student.email}</td>
-                        <td className="p-4">
+                        <td className="px-4 py-3 font-medium">
+                          <span className="block max-w-[160px] truncate">{student.name}</span>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground hidden lg:table-cell">
+                          <span className="block max-w-[200px] truncate">{student.email}</span>
+                        </td>
+                        <td className="px-4 py-3">
                           <Badge variant={student.level ? "default" : "outline"} className="text-[10px]">
                             {student.level || "—"}
                           </Badge>
                         </td>
-                        <td className="p-4 font-mono hidden sm:table-cell">{student.questionsAnswered}</td>
-                        <td className="p-4 hidden sm:table-cell">
+                        <td className="px-4 py-3 font-mono hidden md:table-cell">{student.questionsAnswered}</td>
+                        <td className="px-4 py-3 hidden md:table-cell">
                           <span className={`font-medium ${
                             student.correctRate >= 70
                               ? "text-green-600"
@@ -409,25 +408,17 @@ export default function Admin() {
                             {student.questionsAnswered > 0 ? `${student.correctRate}%` : "—"}
                           </span>
                         </td>
-                        <td className="p-4 font-mono">{student.totalPoints}</td>
-                        <td className="p-4 text-muted-foreground text-xs hidden lg:table-cell">
+                        <td className="px-4 py-3 font-mono">{student.totalPoints}</td>
+                        <td className="px-4 py-3 text-muted-foreground text-xs hidden xl:table-cell">
                           {formatDate(student.createdAt)}
                         </td>
-                        <td className="p-4 text-muted-foreground text-xs hidden xl:table-cell">
-                          {student.lastAccessAt ? (
-                            <span className="flex items-center gap-1">
-                              <Clock className="w-3 h-3" />
-                              {formatDate(student.lastAccessAt)}
-                            </span>
-                          ) : "Nunca"}
-                        </td>
-                        <td className="p-4 text-muted-foreground">
+                        <td className="px-4 py-3 text-muted-foreground">
                           <ChevronRight className="w-4 h-4" />
                         </td>
                       </tr>
                     )) : (
                       <tr>
-                        <td colSpan={9} className="p-8 text-center text-muted-foreground">
+                        <td colSpan={8} className="p-8 text-center text-muted-foreground">
                           {debouncedSearch ? `Nenhum aluno encontrado para "${debouncedSearch}".` : "Nenhum aluno cadastrado."}
                         </td>
                       </tr>
