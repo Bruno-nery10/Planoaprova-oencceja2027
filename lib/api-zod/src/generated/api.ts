@@ -414,6 +414,7 @@ export const GetDashboardStatsResponse = zod.object({
   "currentStreak": zod.number(),
   "bestStreak": zod.number(),
   "nextMilestone": zod.number().nullish(),
+  "newStreakMilestone": zod.number().nullish(),
   "totalPoints": zod.number(),
   "pointsToApproval": zod.number().optional(),
   "motivationalPhrase": zod.string()

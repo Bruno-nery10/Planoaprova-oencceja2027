@@ -14,6 +14,7 @@ export interface DashboardStats {
   currentStreak: number;
   bestStreak: number;
   nextMilestone?: number | null;
+  newStreakMilestone?: number | null;
   totalPoints: number;
   pointsToApproval?: number;
   motivationalPhrase: string;

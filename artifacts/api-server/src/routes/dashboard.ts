@@ -49,25 +49,33 @@ function computeStreaks(answers: Array<{ createdAt: Date }>): { current: number;
   return { current, best: Math.max(current, best) };
 }
 
-async function checkAndUnlockStreakAchievements(userId: number, currentStreak: number) {
-  const STREAK_MILESTONES: Record<number, string> = {
-    7: "7_day_streak",
-    14: "14_day_streak",
-    30: "30_day_streak",
-  };
+// Returns the newly unlocked milestone (days) if one was just unlocked, or null
+async function checkAndUnlockStreakAchievements(userId: number, currentStreak: number): Promise<number | null> {
+  const STREAK_MILESTONES: Array<{ days: number; condition: string }> = [
+    { days: 7, condition: "7_day_streak" },
+    { days: 14, condition: "14_day_streak" },
+    { days: 30, condition: "30_day_streak" },
+  ];
 
   const unlockedIds = (await db.select({ achievementId: userAchievementsTable.achievementId })
     .from(userAchievementsTable)
     .where(eq(userAchievementsTable.userId, userId))).map(r => r.achievementId);
 
-  for (const [days, condition] of Object.entries(STREAK_MILESTONES)) {
-    if (currentStreak >= Number(days)) {
+  let newlyUnlocked: number | null = null;
+
+  for (const { days, condition } of STREAK_MILESTONES) {
+    if (currentStreak >= days) {
       const [achievement] = await db.select().from(achievementsTable).where(eq(achievementsTable.condition, condition)).limit(1);
       if (achievement && !unlockedIds.includes(achievement.id)) {
         await db.insert(userAchievementsTable).values({ userId, achievementId: achievement.id });
+        unlockedIds.push(achievement.id);
+        // Track the highest newly unlocked milestone
+        if (newlyUnlocked === null || days > newlyUnlocked) newlyUnlocked = days;
       }
     }
   }
+
+  return newlyUnlocked;
 }
 
 // GET /api/dashboard/stats
@@ -87,9 +95,10 @@ router.get("/dashboard/stats", requireAuth(), async (req, res) => {
 
   const { current: currentStreak, best: bestStreak } = computeStreaks(answers);
 
-  // Check and auto-unlock streak achievements
+  // Check and auto-unlock streak achievements; capture newly unlocked milestone
+  let newStreakMilestone: number | null = null;
   if (currentStreak > 0) {
-    await checkAndUnlockStreakAchievements(user.id, currentStreak).catch(() => {});
+    newStreakMilestone = await checkAndUnlockStreakAchievements(user.id, currentStreak).catch(() => null);
   }
 
   const motivationalPhrase = MOTIVATIONAL_PHRASES[Math.floor(Math.random() * MOTIVATIONAL_PHRASES.length)];
@@ -107,6 +116,7 @@ router.get("/dashboard/stats", requireAuth(), async (req, res) => {
     currentStreak,
     bestStreak,
     nextMilestone,
+    newStreakMilestone,
     totalPoints: user.points,
     pointsToApproval,
     motivationalPhrase,

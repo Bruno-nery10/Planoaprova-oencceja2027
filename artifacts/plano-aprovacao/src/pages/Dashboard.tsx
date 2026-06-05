@@ -261,6 +261,29 @@ function StatCard({ label, value, icon: Icon, color }: { label: string; value: s
   );
 }
 
+function MilestoneBanner({ milestone, onDismiss }: { milestone: number; onDismiss: () => void }) {
+  const msg: Record<number, { title: string; sub: string; emoji: string }> = {
+    7: { title: "7 dias seguidos! 🔥", sub: "Você desbloqueou a conquista Maratonista!", emoji: "🔥" },
+    14: { title: "14 dias seguidos! 🔥🔥", sub: "Incrível! Você desbloqueou Sequência de Fogo!", emoji: "🔥🔥" },
+    30: { title: "30 dias seguidos! ⚡", sub: "Lendário! Conquista Lenda do ENCCEJA desbloqueada!", emoji: "⚡" },
+  };
+  const info = msg[milestone] ?? { title: `${milestone} dias seguidos!`, sub: "Conquista desbloqueada!", emoji: "🔥" };
+
+  return (
+    <div className="relative bg-gradient-to-r from-orange-500 to-amber-400 text-white rounded-2xl p-4 shadow-lg overflow-hidden">
+      <div className="absolute top-0 right-0 w-32 h-32 rounded-full bg-white/10 -translate-y-1/2 translate-x-1/2" />
+      <div className="flex items-start gap-3 relative z-10">
+        <div className="text-4xl leading-none shrink-0">{info.emoji}</div>
+        <div className="flex-1 min-w-0">
+          <p className="font-black text-lg leading-tight">Parabéns! {info.title}</p>
+          <p className="text-sm text-white/90 mt-0.5">{info.sub}</p>
+        </div>
+        <button onClick={onDismiss} className="shrink-0 text-white/70 hover:text-white transition-colors text-xl leading-none">✕</button>
+      </div>
+    </div>
+  );
+}
+
 function StreakCard({ stats }: { stats: any }) {
   const current: number = stats.currentStreak ?? 0;
   const best: number = stats.bestStreak ?? 0;
@@ -351,6 +374,10 @@ export default function Dashboard() {
   const { data: daily } = useGetDailyChallenge();
   const { data: missionHistory } = useGetMissionHistory();
   const { data: rankingData } = useGetRanking();
+  const [dismissedMilestone, setDismissedMilestone] = useState<number | null>(null);
+
+  const showMilestoneBanner =
+    stats?.newStreakMilestone != null && dismissedMilestone !== stats.newStreakMilestone;
 
   const weekDayLabels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
   const weeklyChart = (weekly || []).map((d: any) => {
@@ -371,6 +398,14 @@ export default function Dashboard() {
           <p className="text-muted-foreground text-sm mt-0.5">Pronto para estudar hoje?</p>
         </div>
       </div>
+
+      {/* Milestone congratulations banner */}
+      {showMilestoneBanner && stats?.newStreakMilestone != null && (
+        <MilestoneBanner
+          milestone={stats.newStreakMilestone}
+          onDismiss={() => setDismissedMilestone(stats.newStreakMilestone!)}
+        />
+      )}
 
       {/* Streak card */}
       {stats && <StreakCard stats={stats} />}
