@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireAuth, getAuth } from "@clerk/express";
+import { requireAuth, getAuth, clerkClient } from "@clerk/express";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
@@ -21,18 +21,46 @@ router.get("/users/me", requireAuth(), async (req, res) => {
 
   const existing = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
 
-  if (existing.length === 0) {
-    // Auto-provision from Clerk claims
-    const claims = auth.sessionClaims as Record<string, unknown> | undefined;
-    const name = (claims?.["name"] as string) || (claims?.["email"] as string)?.split("@")[0] || "Aluno";
-    const email = (claims?.["email"] as string) || `${clerkId}@placeholder.com`;
-    const avatarUrl = (claims?.["image_url"] as string) || null;
+  async function fetchClerkProfile() {
+    try {
+      const clerkUser = await clerkClient.users.getUser(clerkId);
+      const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ").trim()
+        || clerkUser.emailAddresses[0]?.emailAddress?.split("@")[0]
+        || "Aluno";
+      const primaryEmail = clerkUser.emailAddresses.find(e => e.id === clerkUser.primaryEmailAddressId);
+      const email = primaryEmail?.emailAddress || clerkUser.emailAddresses[0]?.emailAddress || `${clerkId}@placeholder.com`;
+      const avatarUrl = clerkUser.imageUrl || null;
+      return { name, email, avatarUrl };
+    } catch {
+      const claims = auth.sessionClaims as Record<string, unknown> | undefined;
+      return {
+        name: (claims?.["name"] as string) || (claims?.["email"] as string)?.split("@")[0] || "Aluno",
+        email: (claims?.["email"] as string) || `${clerkId}@placeholder.com`,
+        avatarUrl: (claims?.["image_url"] as string) || null,
+      };
+    }
+  }
 
-    const [user] = await db.insert(usersTable).values({ clerkId, name, email, avatarUrl }).returning();
+  if (existing.length === 0) {
+    const profile = await fetchClerkProfile();
+    const [user] = await db.insert(usersTable).values({ clerkId, ...profile }).returning();
     return res.json(user);
   }
 
-  return res.json(existing[0]);
+  const user = existing[0];
+  // If name is the generic fallback, try to update from Clerk
+  if (user.name === "Aluno" || !user.name) {
+    const profile = await fetchClerkProfile();
+    if (profile.name && profile.name !== "Aluno") {
+      const [updated] = await db.update(usersTable)
+        .set({ name: profile.name, email: profile.email, avatarUrl: profile.avatarUrl })
+        .where(eq(usersTable.clerkId, clerkId))
+        .returning();
+      return res.json(updated);
+    }
+  }
+
+  return res.json(user);
 });
 
 // PUT /api/users/me

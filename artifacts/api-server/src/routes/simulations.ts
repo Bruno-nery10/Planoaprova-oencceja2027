@@ -274,7 +274,8 @@ router.post("/simulations/:id/submit", requireAuth(), async (req, res) => {
   }).filter(Boolean) as Array<{ questionId: number; correct: boolean; correctKey: string; selectedKey: string; explanation: string }>;
 
   const correctCount = details.filter(d => d.correct).length;
-  const score = details.length > 0 ? (correctCount / details.length) * 100 : 0;
+  const totalQuestions = questionIds.length;
+  const score = totalQuestions > 0 ? (correctCount / totalQuestions) * 100 : 0;
 
   // Persist answers for the gabarito
   const answersToSave = details.map(d => ({
@@ -311,7 +312,7 @@ router.post("/simulations/:id/submit", requireAuth(), async (req, res) => {
   return res.json({
     score,
     correctCount,
-    totalQuestions: details.length,
+    totalQuestions,
     level: sim.level,
     details,
   });

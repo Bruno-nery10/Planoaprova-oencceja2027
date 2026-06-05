@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useRoute } from "wouter";
-import { ChevronLeft, CheckCircle2, XCircle, ArrowRight, Trophy, ChevronDown, ChevronUp, Lightbulb } from "lucide-react";
+import { ChevronLeft, CheckCircle2, XCircle, ArrowRight, Trophy, ChevronDown, ChevronUp, Lightbulb, AlertTriangle, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -150,6 +150,7 @@ export default function ActiveSimulation() {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [submitResult, setSubmitResult] = useState<any>(null);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const { data: sim, isLoading } = useGetSimulation(id);
   const mutation = useSubmitSimulation();
@@ -159,6 +160,8 @@ export default function ActiveSimulation() {
 
   const questions = sim?.questions || [];
   const q = questions[current];
+  const answeredCount = Object.keys(answers).length;
+  const unansweredCount = questions.length - answeredCount;
 
   function selectAnswer(questionId: number, key: string) {
     if (submitted) return;
@@ -176,9 +179,18 @@ export default function ActiveSimulation() {
         onSuccess: (data: any) => {
           setSubmitted(true);
           setSubmitResult(data);
+          setShowConfirm(false);
         },
       }
     );
+  }
+
+  function handleFinishClick() {
+    if (unansweredCount > 0) {
+      setShowConfirm(true);
+    } else {
+      handleSubmit();
+    }
   }
 
   if (isLoading) {
@@ -286,6 +298,43 @@ export default function ActiveSimulation() {
   // --- SIMULATION IN PROGRESS ---
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
+      {/* Confirmation overlay */}
+      {showConfirm && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <Card className="max-w-sm w-full border-0 shadow-xl">
+            <CardContent className="p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5 text-amber-600" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base">Finalizar simulado?</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {unansweredCount} questão{unansweredCount !== 1 ? "ões" : ""} sem resposta
+                  </p>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Questões não respondidas serão contadas como erradas na sua nota final.
+              </p>
+              <div className="flex gap-3">
+                <Button variant="outline" className="flex-1" onClick={() => setShowConfirm(false)}>
+                  Voltar
+                </Button>
+                <Button
+                  className="flex-1"
+                  onClick={handleSubmit}
+                  disabled={mutation.isPending}
+                  data-testid="submit-simulation"
+                >
+                  {mutation.isPending ? "Enviando..." : "Finalizar mesmo assim"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" asChild>
           <Link href="/simulation"><ChevronLeft className="w-5 h-5" /></Link>
@@ -295,17 +344,22 @@ export default function ActiveSimulation() {
             <span className="font-bold text-sm">
               Simulado {sim.id} — {sim.level === "EF" ? "Ensino Fundamental" : "Ensino Médio"}
             </span>
-            <span className="text-sm text-muted-foreground">{current + 1}/{questions.length}</span>
+            <span className="text-sm text-muted-foreground">{answeredCount}/{questions.length} respondidas</span>
           </div>
-          <Progress value={((current + 1) / questions.length) * 100} className="h-1.5" />
+          <Progress value={(answeredCount / questions.length) * 100} className="h-1.5" />
         </div>
       </div>
 
       <Card className="border-0 shadow-sm">
         <CardContent className="p-6 space-y-6">
-          <div>
-            <Badge variant="secondary" className="mb-3">{q?.topic}</Badge>
-            <p className="font-medium leading-relaxed">{q?.statement}</p>
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex-1">
+              <Badge variant="secondary" className="mb-3">{q?.topic}</Badge>
+              <p className="font-medium leading-relaxed">
+                <span className="text-muted-foreground text-sm mr-2">{current + 1}.</span>
+                {q?.statement}
+              </p>
+            </div>
           </div>
 
           <div className="space-y-2">
@@ -328,36 +382,64 @@ export default function ActiveSimulation() {
           </div>
 
           <div className="flex gap-3">
+            {current > 0 && (
+              <Button variant="outline" onClick={() => setCurrent(c => c - 1)}>
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+            )}
             {current < questions.length - 1 ? (
-              <Button
-                className="flex-1"
-                onClick={() => setCurrent(c => c + 1)}
-                disabled={!answers[q?.id]}
-              >
+              <Button className="flex-1" onClick={() => setCurrent(c => c + 1)}>
                 Próxima <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             ) : (
-              <Button
-                className="flex-1"
-                onClick={handleSubmit}
-                disabled={mutation.isPending || Object.keys(answers).length < questions.length}
-                data-testid="submit-simulation"
-              >
+              <Button className="flex-1" onClick={handleFinishClick} disabled={mutation.isPending} data-testid="submit-simulation">
+                <Flag className="w-4 h-4 mr-2" />
                 {mutation.isPending ? "Enviando..." : "Finalizar Simulado"}
               </Button>
             )}
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {questions.map((q: any, idx: number) => (
-              <button
-                key={q.id}
-                onClick={() => setCurrent(idx)}
-                className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${answers[q.id] ? "bg-primary text-primary-foreground" : current === idx ? "bg-secondary border-2 border-primary" : "bg-secondary text-muted-foreground"}`}
-              >
-                {idx + 1}
-              </button>
-            ))}
+          {/* Question navigator */}
+          <div className="space-y-2 pt-2 border-t">
+            <div className="flex flex-wrap gap-1.5">
+              {questions.map((qq: any, idx: number) => (
+                <button
+                  key={qq.id}
+                  onClick={() => setCurrent(idx)}
+                  className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${
+                    answers[qq.id]
+                      ? current === idx
+                        ? "bg-primary text-primary-foreground ring-2 ring-primary ring-offset-1"
+                        : "bg-primary/80 text-primary-foreground"
+                      : current === idx
+                      ? "bg-secondary border-2 border-primary text-primary"
+                      : "bg-secondary text-muted-foreground"
+                  }`}
+                >
+                  {idx + 1}
+                </button>
+              ))}
+            </div>
+            {unansweredCount > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {unansweredCount} questão{unansweredCount !== 1 ? "ões" : ""} ainda sem resposta
+              </p>
+            )}
+            {/* Always-visible finish button */}
+            <Button
+              variant={unansweredCount === 0 ? "default" : "outline"}
+              className="w-full mt-1"
+              onClick={handleFinishClick}
+              disabled={mutation.isPending || answeredCount === 0}
+              data-testid="submit-simulation-nav"
+            >
+              <Flag className="w-4 h-4 mr-2" />
+              {mutation.isPending
+                ? "Enviando..."
+                : unansweredCount === 0
+                ? "Finalizar Simulado"
+                : `Finalizar (${answeredCount}/${questions.length} respondidas)`}
+            </Button>
           </div>
         </CardContent>
       </Card>
