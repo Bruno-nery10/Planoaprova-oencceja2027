@@ -1,8 +1,18 @@
 import { Router } from "express";
 import { requireAuth, getAuth } from "@clerk/express";
 import { db } from "@workspace/db";
-import { usersTable, questionsTable, simulationsTable, essaysTable, essayThemesTable } from "@workspace/db";
-import { eq, count } from "drizzle-orm";
+import {
+  usersTable,
+  questionsTable,
+  simulationsTable,
+  essaysTable,
+  essayThemesTable,
+  userAnswersTable,
+  roomsTable,
+  achievementsTable,
+  userAchievementsTable,
+} from "@workspace/db";
+import { eq, count, sql, and } from "drizzle-orm";
 import { AdminCreateQuestionBody, AdminCreateEssayThemeBody, ListStudentsQueryParams } from "@workspace/api-zod";
 
 const router = Router();
@@ -17,6 +27,29 @@ async function requireAdmin(req: any, res: any): Promise<typeof usersTable.$infe
   return user;
 }
 
+function computeStreak(answers: Array<{ createdAt: Date }>): number {
+  if (answers.length === 0) return 0;
+  const days = Array.from(
+    new Set(answers.map(a => new Date(a.createdAt).toISOString().split("T")[0]))
+  ).sort().reverse();
+
+  let streak = 0;
+  const today = new Date().toISOString().split("T")[0];
+  let cursor = today;
+
+  for (const day of days) {
+    if (day === cursor) {
+      streak++;
+      const prev = new Date(cursor!);
+      prev.setDate(prev.getDate() - 1);
+      cursor = prev.toISOString().split("T")[0];
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
 // GET /api/admin/stats
 router.get("/admin/stats", requireAuth(), async (req, res) => {
   if (!await requireAdmin(req, res)) return;
@@ -26,18 +59,40 @@ router.get("/admin/stats", requireAuth(), async (req, res) => {
   const [{ value: totalSimulations }] = await db.select({ value: count() }).from(simulationsTable);
   const [{ value: totalEssays }] = await db.select({ value: count() }).from(essaysTable);
 
-  const allAnswers = await db.select({ userId: usersTable.id, level: usersTable.level })
-    .from(usersTable).where(eq(usersTable.isAdmin, false));
-  
-  const efStudents = allAnswers.filter(u => u.level === "EF").length;
-  const emStudents = allAnswers.filter(u => u.level === "EM").length;
+  const allAnswers = await db.select({
+    userId: userAnswersTable.userId,
+    correct: userAnswersTable.correct,
+    createdAt: userAnswersTable.createdAt,
+  }).from(userAnswersTable);
+
+  const totalQuestionsAnswered = allAnswers.length;
+  const totalCorrect = allAnswers.filter(a => a.correct).length;
+  const avgCorrectRate = totalQuestionsAnswered > 0
+    ? parseFloat(((totalCorrect / totalQuestionsAnswered) * 100).toFixed(1))
+    : 0;
+
+  const weekAgo = new Date();
+  weekAgo.setDate(weekAgo.getDate() - 7);
+  const activeUserIds = new Set(
+    allAnswers
+      .filter(a => new Date(a.createdAt) >= weekAgo)
+      .map(a => a.userId)
+  );
+  const activeStudentsThisWeek = activeUserIds.size;
+
+  const allUsers = await db.select({ level: usersTable.level, isAdmin: usersTable.isAdmin }).from(usersTable);
+  const students = allUsers.filter(u => !u.isAdmin);
+  const efStudents = students.filter(u => u.level === "EF").length;
+  const emStudents = students.filter(u => u.level === "EM").length;
 
   return res.json({
     totalStudents: Number(totalStudents),
     totalQuestions: Number(totalQuestions),
     totalSimulations: Number(totalSimulations),
     totalEssays: Number(totalEssays),
-    avgCorrectRate: 65.0,
+    avgCorrectRate,
+    activeStudentsThisWeek,
+    totalQuestionsAnswered,
     efStudents,
     emStudents,
   });
@@ -49,31 +104,135 @@ router.get("/admin/students", requireAuth(), async (req, res) => {
 
   const parsed = ListStudentsQueryParams.safeParse(req.query);
   const level = parsed.success ? parsed.data.level : undefined;
+  const search = (req.query["search"] as string | undefined)?.toLowerCase();
   const limit = parsed.success ? (parsed.data.limit ?? 50) : 50;
   const offset = parsed.success ? (parsed.data.offset ?? 0) : 0;
 
-  let students;
-  if (level) {
-    students = await db.select().from(usersTable).where(eq(usersTable.level, level)).limit(limit).offset(offset);
-  } else {
-    students = await db.select().from(usersTable).limit(limit).offset(offset);
+  let students = await db.select().from(usersTable).where(eq(usersTable.isAdmin, false));
+
+  if (level) students = students.filter(u => u.level === level);
+  if (search) {
+    students = students.filter(u =>
+      u.name.toLowerCase().includes(search) || u.email.toLowerCase().includes(search)
+    );
   }
 
-  const [{ value: total }] = await db.select({ value: count() }).from(usersTable);
+  const total = students.length;
+  const page = students.slice(offset, offset + limit);
 
-  return res.json({
-    students: students.map(u => ({
+  const allAnswers = await db.select({ userId: userAnswersTable.userId, correct: userAnswersTable.correct })
+    .from(userAnswersTable);
+  const completedSims = await db.select({ userId: simulationsTable.userId })
+    .from(simulationsTable).where(eq(simulationsTable.status, "completed"));
+
+  const result = page.map(u => {
+    const userAnswers = allAnswers.filter(a => a.userId === u.id);
+    const correctAnswers = userAnswers.filter(a => a.correct).length;
+    const correctRate = userAnswers.length > 0
+      ? parseFloat(((correctAnswers / userAnswers.length) * 100).toFixed(1))
+      : 0;
+    const simulationsCompleted = completedSims.filter(s => s.userId === u.id).length;
+
+    return {
       id: u.id,
       name: u.name,
       email: u.email,
       avatarUrl: u.avatarUrl,
       level: u.level,
-      questionsAnswered: 0,
-      correctRate: 0,
-      simulationsCompleted: 0,
+      questionsAnswered: userAnswers.length,
+      correctRate,
+      simulationsCompleted,
       totalPoints: u.points,
-    })),
-    total: Number(total),
+      createdAt: u.createdAt.toISOString(),
+    };
+  });
+
+  return res.json({ students: result, total });
+});
+
+// GET /api/admin/users/:id/stats
+router.get("/admin/users/:id/stats", requireAuth(), async (req, res) => {
+  if (!await requireAdmin(req, res)) return;
+
+  const userId = parseInt(req.params["id"] as string);
+  if (isNaN(userId)) return res.status(400).json({ error: "Invalid id" });
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!user) return res.status(404).json({ error: "User not found" });
+
+  const allAnswers = await db.select().from(userAnswersTable).where(eq(userAnswersTable.userId, userId));
+  const questionsAnswered = allAnswers.length;
+  const correctAnswers = allAnswers.filter(a => a.correct).length;
+  const correctRate = questionsAnswered > 0
+    ? parseFloat(((correctAnswers / questionsAnswered) * 100).toFixed(1))
+    : 0;
+
+  const completedSims = await db.select().from(simulationsTable)
+    .where(and(eq(simulationsTable.userId, userId), eq(simulationsTable.status, "completed")));
+  const simulationsCompleted = completedSims.length;
+
+  const [{ value: essaysCount }] = await db.select({ value: count() }).from(essaysTable)
+    .where(eq(essaysTable.userId, userId));
+
+  const streak = computeStreak(allAnswers.map(a => ({ createdAt: new Date(a.createdAt) })));
+
+  const rooms = user.level
+    ? await db.select().from(roomsTable).where(eq(roomsTable.level, user.level))
+    : await db.select().from(roomsTable);
+
+  const allRoomQuestions = await db.select({ id: questionsTable.id, roomId: questionsTable.roomId })
+    .from(questionsTable);
+
+  const roomProgress = rooms.map(room => {
+    const roomQIds = new Set(allRoomQuestions.filter(q => q.roomId === room.id).map(q => q.id));
+    const roomAnswers = allAnswers.filter(a => roomQIds.has(a.questionId));
+    const roomCorrect = roomAnswers.filter(a => a.correct).length;
+    const roomCorrectRate = roomAnswers.length > 0
+      ? parseFloat(((roomCorrect / roomAnswers.length) * 100).toFixed(1))
+      : 0;
+    return {
+      roomId: room.id,
+      roomName: room.name,
+      subject: room.subject,
+      questionsAnswered: roomAnswers.length,
+      correctRate: roomCorrectRate,
+    };
+  });
+
+  const userAchievs = await db.select().from(userAchievementsTable)
+    .where(eq(userAchievementsTable.userId, userId));
+
+  const achievsDefs = userAchievs.length > 0
+    ? await db.select().from(achievementsTable)
+        .where(sql`${achievementsTable.id} = ANY(ARRAY[${sql.raw(userAchievs.map(a => a.achievementId).join(","))}]::int[])`)
+    : [];
+
+  const achievements = userAchievs.map(ua => {
+    const def = achievsDefs.find(d => d.id === ua.achievementId);
+    return {
+      id: ua.achievementId,
+      title: def?.title ?? "Conquista",
+      description: def?.description ?? "",
+      icon: def?.icon ?? "🏆",
+      unlockedAt: ua.unlockedAt.toISOString(),
+    };
+  });
+
+  return res.json({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    avatarUrl: user.avatarUrl ?? null,
+    level: user.level ?? null,
+    points: user.points,
+    createdAt: user.createdAt.toISOString(),
+    questionsAnswered,
+    correctRate,
+    simulationsCompleted,
+    essaysSubmitted: Number(essaysCount),
+    streak,
+    roomProgress,
+    achievements,
   });
 });
 
@@ -94,12 +253,12 @@ router.post("/admin/questions", requireAuth(), async (req, res) => {
   }).returning();
 
   return res.status(201).json({
-    id: question.id,
-    roomId: question.roomId,
-    topic: question.topic,
-    statement: question.statement,
-    alternatives: question.alternatives,
-    explanation: question.explanation,
+    id: question!.id,
+    roomId: question!.roomId,
+    topic: question!.topic,
+    statement: question!.statement,
+    alternatives: question!.alternatives,
+    explanation: question!.explanation,
   });
 });
 

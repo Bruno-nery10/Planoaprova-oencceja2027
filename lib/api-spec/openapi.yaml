@@ -571,6 +571,10 @@ paths:
           schema:
             type: string
             enum: [EF, EM]
+        - name: search
+          in: query
+          schema:
+            type: string
         - name: limit
           in: query
           schema:
@@ -586,6 +590,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StudentsPage"
+
+  /admin/users/{id}/stats:
+    get:
+      operationId: getAdminUserStats
+      tags: [admin]
+      summary: Detailed stats for a specific student (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Student detailed stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentDetailedStats"
+        "404":
+          description: Not found
 
   /admin/questions:
     post:
@@ -1262,7 +1287,7 @@ components:
 
     AdminStats:
       type: object
-      required: [totalStudents, totalQuestions, totalSimulations, totalEssays, avgCorrectRate]
+      required: [totalStudents, totalQuestions, totalSimulations, totalEssays, avgCorrectRate, activeStudentsThisWeek, totalQuestionsAnswered]
       properties:
         totalStudents:
           type: integer
@@ -1274,6 +1299,10 @@ components:
           type: integer
         avgCorrectRate:
           type: number
+        activeStudentsThisWeek:
+          type: integer
+        totalQuestionsAnswered:
+          type: integer
         efStudents:
           type: integer
         emStudents:
@@ -1281,7 +1310,7 @@ components:
 
     StudentSummary:
       type: object
-      required: [id, name, email, questionsAnswered, correctRate, simulationsCompleted, totalPoints]
+      required: [id, name, email, questionsAnswered, correctRate, simulationsCompleted, totalPoints, createdAt]
       properties:
         id:
           type: integer
@@ -1301,6 +1330,8 @@ components:
           type: integer
         totalPoints:
           type: integer
+        createdAt:
+          type: string
 
     StudentsPage:
       type: object
@@ -1312,6 +1343,73 @@ components:
             $ref: "#/components/schemas/StudentSummary"
         total:
           type: integer
+
+    StudentRoomProgress:
+      type: object
+      required: [roomId, roomName, subject, questionsAnswered, correctRate]
+      properties:
+        roomId:
+          type: integer
+        roomName:
+          type: string
+        subject:
+          type: string
+        questionsAnswered:
+          type: integer
+        correctRate:
+          type: number
+
+    StudentUnlockedAchievement:
+      type: object
+      required: [id, title, description, icon, unlockedAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        icon:
+          type: string
+        unlockedAt:
+          type: string
+
+    StudentDetailedStats:
+      type: object
+      required: [id, name, email, points, createdAt, questionsAnswered, correctRate, simulationsCompleted, essaysSubmitted, streak, roomProgress, achievements]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        avatarUrl:
+          type: ["string", "null"]
+        level:
+          type: ["string", "null"]
+        points:
+          type: integer
+        createdAt:
+          type: string
+        questionsAnswered:
+          type: integer
+        correctRate:
+          type: number
+        simulationsCompleted:
+          type: integer
+        essaysSubmitted:
+          type: integer
+        streak:
+          type: integer
+        roomProgress:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudentRoomProgress"
+        achievements:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudentUnlockedAchievement"
 
     AdminQuestionInput:
       type: object

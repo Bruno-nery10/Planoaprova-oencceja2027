@@ -12,6 +12,8 @@ export interface AdminStats {
   totalSimulations: number;
   totalEssays: number;
   avgCorrectRate: number;
+  activeStudentsThisWeek: number;
+  totalQuestionsAnswered: number;
   efStudents?: number;
   emStudents?: number;
 }

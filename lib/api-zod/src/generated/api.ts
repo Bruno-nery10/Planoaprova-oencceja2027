@@ -542,6 +542,8 @@ export const GetAdminStatsResponse = zod.object({
   "totalSimulations": zod.number(),
   "totalEssays": zod.number(),
   "avgCorrectRate": zod.number(),
+  "activeStudentsThisWeek": zod.number(),
+  "totalQuestionsAnswered": zod.number(),
   "efStudents": zod.number().optional(),
   "emStudents": zod.number().optional()
 })
@@ -552,6 +554,7 @@ export const GetAdminStatsResponse = zod.object({
  */
 export const ListStudentsQueryParams = zod.object({
   "level": zod.enum(['EF', 'EM']).optional(),
+  "search": zod.coerce.string().optional(),
   "limit": zod.coerce.number().optional(),
   "offset": zod.coerce.number().optional()
 })
@@ -566,9 +569,47 @@ export const ListStudentsResponse = zod.object({
   "questionsAnswered": zod.number(),
   "correctRate": zod.number(),
   "simulationsCompleted": zod.number(),
-  "totalPoints": zod.number()
+  "totalPoints": zod.number(),
+  "createdAt": zod.string()
 })),
   "total": zod.number()
+})
+
+
+/**
+ * @summary Detailed stats for a specific student (admin)
+ */
+export const GetAdminUserStatsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetAdminUserStatsResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "avatarUrl": zod.string().nullish(),
+  "level": zod.string().nullish(),
+  "points": zod.number(),
+  "createdAt": zod.string(),
+  "questionsAnswered": zod.number(),
+  "correctRate": zod.number(),
+  "simulationsCompleted": zod.number(),
+  "essaysSubmitted": zod.number(),
+  "streak": zod.number(),
+  "roomProgress": zod.array(zod.object({
+  "roomId": zod.number(),
+  "roomName": zod.string(),
+  "subject": zod.string(),
+  "questionsAnswered": zod.number(),
+  "correctRate": zod.number()
+})),
+  "achievements": zod.array(zod.object({
+  "id": zod.number(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "icon": zod.string(),
+  "unlockedAt": zod.string()
+}))
 })
 
 

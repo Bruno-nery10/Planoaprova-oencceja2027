@@ -342,6 +342,8 @@ export interface AdminStats {
   totalSimulations: number;
   totalEssays: number;
   avgCorrectRate: number;
+  activeStudentsThisWeek: number;
+  totalQuestionsAnswered: number;
   efStudents?: number;
   emStudents?: number;
 }
@@ -358,11 +360,47 @@ export interface StudentSummary {
   correctRate: number;
   simulationsCompleted: number;
   totalPoints: number;
+  createdAt: string;
 }
 
 export interface StudentsPage {
   students: StudentSummary[];
   total: number;
+}
+
+export interface StudentRoomProgress {
+  roomId: number;
+  roomName: string;
+  subject: string;
+  questionsAnswered: number;
+  correctRate: number;
+}
+
+export interface StudentUnlockedAchievement {
+  id: number;
+  title: string;
+  description: string;
+  icon: string;
+  unlockedAt: string;
+}
+
+export interface StudentDetailedStats {
+  id: number;
+  name: string;
+  email: string;
+  /** @nullable */
+  avatarUrl?: string | null;
+  /** @nullable */
+  level?: string | null;
+  points: number;
+  createdAt: string;
+  questionsAnswered: number;
+  correctRate: number;
+  simulationsCompleted: number;
+  essaysSubmitted: number;
+  streak: number;
+  roomProgress: StudentRoomProgress[];
+  achievements: StudentUnlockedAchievement[];
 }
 
 export interface AdminQuestionInput {
@@ -429,6 +467,7 @@ export const ListRoomsLevel = {
 
 export type ListStudentsParams = {
 level?: ListStudentsLevel;
+search?: string;
 limit?: number;
 offset?: number;
 };

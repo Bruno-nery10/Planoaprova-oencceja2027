@@ -9,6 +9,7 @@ import type { ListStudentsLevel } from './listStudentsLevel';
 
 export type ListStudentsParams = {
 level?: ListStudentsLevel;
+search?: string;
 limit?: number;
 offset?: number;
 };

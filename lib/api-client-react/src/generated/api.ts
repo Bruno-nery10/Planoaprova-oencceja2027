@@ -54,6 +54,7 @@ import type {
   SimulationGabarito,
   SimulationInput,
   SimulationResult,
+  StudentDetailedStats,
   StudentsPage,
   StudyContent,
   StudyPlan,
@@ -2488,6 +2489,83 @@ export function useListStudents<TData = Awaited<ReturnType<typeof listStudents>>
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListStudentsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetAdminUserStatsUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/users/${id}/stats`
+}
+
+/**
+ * @summary Detailed stats for a specific student (admin)
+ */
+export const getAdminUserStats = async (id: number, options?: RequestInit): Promise<StudentDetailedStats> => {
+
+  return customFetch<StudentDetailedStats>(getGetAdminUserStatsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminUserStatsQueryKey = (id: number,) => {
+    return [
+    `/api/admin/users/${id}/stats`
+    ] as const;
+    }
+
+
+export const getGetAdminUserStatsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminUserStats>>, TError = ErrorType<void>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminUserStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminUserStatsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminUserStats>>> = ({ signal }) => getAdminUserStats(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminUserStats>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminUserStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminUserStats>>>
+export type GetAdminUserStatsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Detailed stats for a specific student (admin)
+ */
+
+export function useGetAdminUserStats<TData = Awaited<ReturnType<typeof getAdminUserStats>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminUserStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminUserStatsQueryOptions(id,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

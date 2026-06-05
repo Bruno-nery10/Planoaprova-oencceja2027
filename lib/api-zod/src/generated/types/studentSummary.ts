@@ -18,4 +18,5 @@ export interface StudentSummary {
   correctRate: number;
   simulationsCompleted: number;
   totalPoints: number;
+  createdAt: string;
 }
