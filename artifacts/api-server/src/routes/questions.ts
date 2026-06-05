@@ -2,36 +2,20 @@ import { Router } from "express";
 import { requireAuth, getAuth } from "@clerk/express";
 import { db } from "@workspace/db";
 import { questionsTable, userAnswersTable, usersTable, achievementsTable, userAchievementsTable } from "@workspace/db";
-import { eq, and, count } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { AnswerQuestionBody } from "@workspace/api-zod";
 
 const router = Router();
 
-async function checkAndUnlockAchievements(userId: number) {
-  const answers = await db.select({ createdAt: userAnswersTable.createdAt }).from(userAnswersTable).where(eq(userAnswersTable.userId, userId));
-  const totalAnswers = answers.length;
-
+// Only unlocks question-count achievements here.
+// Streak achievements are intentionally checked only in dashboard/stats so that
+// newStreakMilestone is returned on the *first* dashboard load after hitting the milestone,
+// allowing the frontend to show the congratulatory banner.
+async function checkAndUnlockAchievements(userId: number, totalAnswers: number) {
   const milestones: Record<number, string> = {
     1: "first_question",
     100: "100_questions",
     500: "500_questions",
-  };
-
-  // Compute current streak
-  const daySet = new Set(answers.map(a => new Date(a.createdAt).toISOString().split("T")[0] as string));
-  let streak = 0;
-  const today = new Date();
-  for (let i = 0; i < 60; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    if (daySet.has(d.toISOString().split("T")[0]!)) streak++;
-    else break;
-  }
-
-  const streakMilestones: Record<number, string> = {
-    7: "7_day_streak",
-    14: "14_day_streak",
-    30: "30_day_streak",
   };
 
   const unlockedIds = (await db.select({ achievementId: userAchievementsTable.achievementId })
@@ -40,16 +24,6 @@ async function checkAndUnlockAchievements(userId: number) {
 
   for (const [threshold, condition] of Object.entries(milestones)) {
     if (totalAnswers >= Number(threshold)) {
-      const [achievement] = await db.select().from(achievementsTable).where(eq(achievementsTable.condition, condition)).limit(1);
-      if (achievement && !unlockedIds.includes(achievement.id)) {
-        await db.insert(userAchievementsTable).values({ userId, achievementId: achievement.id });
-        unlockedIds.push(achievement.id);
-      }
-    }
-  }
-
-  for (const [days, condition] of Object.entries(streakMilestones)) {
-    if (streak >= Number(days)) {
       const [achievement] = await db.select().from(achievementsTable).where(eq(achievementsTable.condition, condition)).limit(1);
       if (achievement && !unlockedIds.includes(achievement.id)) {
         await db.insert(userAchievementsTable).values({ userId, achievementId: achievement.id });
@@ -89,7 +63,8 @@ router.post("/questions/:id/answer", requireAuth(), async (req, res) => {
     await db.update(usersTable).set({ points: user.points + pointsEarned }).where(eq(usersTable.id, user.id));
   }
 
-  await checkAndUnlockAchievements(user.id);
+  const totalAnswers = await db.select().from(userAnswersTable).where(eq(userAnswersTable.userId, user.id));
+  await checkAndUnlockAchievements(user.id, totalAnswers.length);
 
   return res.json({
     correct,

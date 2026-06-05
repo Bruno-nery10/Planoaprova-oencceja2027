@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireAuth, getAuth } from "@clerk/express";
 import { db } from "@workspace/db";
 import { usersTable, userAnswersTable } from "@workspace/db";
-import { eq, desc, sql, gte, gt } from "drizzle-orm";
+import { eq, desc, sql, gte, gt, inArray } from "drizzle-orm";
 
 const router = Router();
 
@@ -70,7 +70,7 @@ router.get("/ranking", requireAuth(), async (req, res) => {
   const weeklyUsers = weeklyUserIds.length > 0
     ? await db.select({ id: usersTable.id, name: usersTable.name, avatarUrl: usersTable.avatarUrl })
         .from(usersTable)
-        .where(sql`${usersTable.id} = ANY(${sql.raw(`ARRAY[${weeklyUserIds.join(",")}]`)})`)
+        .where(inArray(usersTable.id, weeklyUserIds))
     : [];
   const weeklyUserMap = new Map(weeklyUsers.map(u => [u.id, u]));
 
