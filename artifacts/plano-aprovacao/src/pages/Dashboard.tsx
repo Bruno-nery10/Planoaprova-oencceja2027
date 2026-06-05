@@ -14,6 +14,7 @@ import {
   useGetDailyChallenge,
   useGetMe,
   useGetMissionHistory,
+  useGetRanking,
 } from "@workspace/api-client-react";
 
 const ENCCEJA_DATE = new Date("2026-08-23T08:00:00");
@@ -260,6 +261,88 @@ function StatCard({ label, value, icon: Icon, color }: { label: string; value: s
   );
 }
 
+function StreakCard({ stats }: { stats: any }) {
+  const current: number = stats.currentStreak ?? 0;
+  const best: number = stats.bestStreak ?? 0;
+  const next: number | null = stats.nextMilestone ?? null;
+  const progressPct = next ? Math.round((current / next) * 100) : 100;
+
+  const getFlameSize = (n: number) => {
+    if (n >= 30) return "text-5xl";
+    if (n >= 14) return "text-4xl";
+    if (n >= 7) return "text-3xl";
+    return "text-2xl";
+  };
+
+  return (
+    <Card className="border-0 shadow-sm bg-gradient-to-br from-orange-50 to-amber-50 border border-orange-100">
+      <CardContent className="p-4">
+        <div className="flex items-start gap-4">
+          <div className={`${getFlameSize(current)} leading-none`}>🔥</div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-3xl font-black text-orange-600 leading-none">{current}</span>
+              <span className="text-sm font-semibold text-orange-500">dias seguidos</span>
+            </div>
+            <div className="flex items-center gap-3 mt-1">
+              <span className="text-[11px] text-muted-foreground">
+                🏆 Recorde: <strong>{best}d</strong>
+              </span>
+              {next && current < next && (
+                <span className="text-[11px] text-muted-foreground">
+                  🎯 Próximo: <strong>{next}d</strong>
+                </span>
+              )}
+              {!next || current >= next ? (
+                <Badge className="text-[10px] h-4 bg-amber-500 hover:bg-amber-500 text-white">Lendário 🏅</Badge>
+              ) : null}
+            </div>
+            {next && current < next && (
+              <div className="mt-2 space-y-1">
+                <Progress value={progressPct} className="h-2" />
+                <p className="text-[10px] text-muted-foreground">{next - current} dia(s) para a conquista de {next} dias</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function MiniRanking({ entries }: { entries: any[] }) {
+  if (entries.length === 0) return null;
+  const medals = ["🥇", "🥈", "🥉"];
+  return (
+    <Card className="border-0 shadow-sm">
+      <CardHeader className="pb-2 flex flex-row items-center justify-between">
+        <CardTitle className="text-sm font-semibold flex items-center gap-2">
+          <Trophy className="w-4 h-4 text-amber-500" />
+          Ranking desta Semana
+        </CardTitle>
+        <Button variant="ghost" size="sm" className="h-7 text-xs" asChild>
+          <Link href="/ranking">Ver tudo <ChevronRight className="w-3 h-3 ml-1" /></Link>
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-2 pb-3">
+        {entries.slice(0, 3).map((e: any, i: number) => (
+          <div key={i} className={`flex items-center gap-3 p-2.5 rounded-xl border ${e.isCurrentUser ? "bg-primary/5 border-primary/20" : "bg-card border-border"}`}>
+            <span className="text-lg w-7 text-center shrink-0">{medals[i] ?? `#${e.rank}`}</span>
+            <div className="flex-1 min-w-0">
+              <p className={`text-xs font-semibold truncate ${e.isCurrentUser ? "text-primary" : ""}`}>
+                {e.name}{e.isCurrentUser ? " (Você)" : ""}
+              </p>
+            </div>
+            <span className={`text-sm font-black shrink-0 ${e.isCurrentUser ? "text-primary" : ""}`}>
+              {e.points.toLocaleString("pt-BR")} pts
+            </span>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function Dashboard() {
   const { data: me } = useGetMe();
   const { data: stats, isLoading: statsLoading } = useGetDashboardStats();
@@ -267,6 +350,7 @@ export default function Dashboard() {
   const { data: weekly } = useGetWeeklyProgress();
   const { data: daily } = useGetDailyChallenge();
   const { data: missionHistory } = useGetMissionHistory();
+  const { data: rankingData } = useGetRanking();
 
   const weekDayLabels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
   const weeklyChart = (weekly || []).map((d: any) => {
@@ -286,13 +370,10 @@ export default function Dashboard() {
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">Pronto para estudar hoje?</p>
         </div>
-        {stats && (
-          <div className="flex items-center gap-2 bg-primary/10 rounded-xl px-4 py-2.5 self-start sm:self-auto">
-            <Flame className="w-5 h-5 text-primary" />
-            <span className="font-bold text-primary">{stats.currentStreak} dias seguidos</span>
-          </div>
-        )}
       </div>
+
+      {/* Streak card */}
+      {stats && <StreakCard stats={stats} />}
 
       {/* Countdown */}
       <CountdownCard />
@@ -419,6 +500,11 @@ export default function Dashboard() {
             </Button>
           </CardContent>
         </Card>
+      )}
+
+      {/* Mini Ranking */}
+      {rankingData && rankingData.weekly.length > 0 && (
+        <MiniRanking entries={rankingData.weekly} />
       )}
 
       {/* Histórico de Missões */}

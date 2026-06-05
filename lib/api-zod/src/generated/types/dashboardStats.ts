@@ -12,6 +12,8 @@ export interface DashboardStats {
   correctRate: number;
   simulationsCompleted: number;
   currentStreak: number;
+  bestStreak: number;
+  nextMilestone?: number | null;
   totalPoints: number;
   pointsToApproval?: number;
   motivationalPhrase: string;

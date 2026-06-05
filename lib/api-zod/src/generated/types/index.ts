@@ -37,6 +37,8 @@ export * from './listStudentsParams';
 export * from './missionSession';
 export * from './progressSummary';
 export * from './question';
+export * from './rankingData';
+export * from './rankingEntry';
 export * from './room';
 export * from './roomDetail';
 export * from './roomProgress';

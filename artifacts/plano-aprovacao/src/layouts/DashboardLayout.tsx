@@ -9,6 +9,7 @@ import {
   TrendingUp, 
   Award, 
   Flame, 
+  Trophy,
   LogOut,
   ShieldAlert,
   Menu,
@@ -33,6 +34,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { href: "/progresso", label: "Meu Progresso", icon: TrendingUp },
     { href: "/mapa-aprovacao", label: "Mapa de Aprovação", icon: Map },
     { href: "/conquistas", label: "Conquistas", icon: Award },
+    { href: "/ranking", label: "Ranking", icon: Trophy },
     { href: "/desafio", label: "Desafio Diário", icon: Flame },
   ];
 

@@ -27,6 +27,7 @@ import Desafio from "./pages/Desafio";
 import Admin from "./pages/Admin";
 import Onboarding from "./pages/Onboarding";
 import MapaAprovacao from "./pages/MapaAprovacao";
+import Ranking from "./pages/Ranking";
 
 const queryClient = new QueryClient();
 
@@ -256,6 +257,10 @@ function ClerkProviderWithRoutes() {
 
           <Route path="/conquistas">
             <ProtectedRoute component={Conquistas} />
+          </Route>
+
+          <Route path="/ranking">
+            <ProtectedRoute component={Ranking} />
           </Route>
 
           <Route path="/desafio">

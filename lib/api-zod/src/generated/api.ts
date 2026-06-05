@@ -412,6 +412,8 @@ export const GetDashboardStatsResponse = zod.object({
   "correctRate": zod.number(),
   "simulationsCompleted": zod.number(),
   "currentStreak": zod.number(),
+  "bestStreak": zod.number(),
+  "nextMilestone": zod.number().nullish(),
   "totalPoints": zod.number(),
   "pointsToApproval": zod.number().optional(),
   "motivationalPhrase": zod.string()
@@ -563,6 +565,31 @@ export const GetMissionHistoryResponse = zod.object({
   "passed": zod.boolean(),
   "completedAt": zod.coerce.date()
 }))
+})
+
+
+/**
+ * @summary Get leaderboard (weekly + all-time + user position)
+ */
+export const GetRankingResponse = zod.object({
+  "weekly": zod.array(zod.object({
+  "rank": zod.number(),
+  "name": zod.string(),
+  "points": zod.number(),
+  "avatarUrl": zod.string().nullish(),
+  "isCurrentUser": zod.boolean()
+})),
+  "allTime": zod.array(zod.object({
+  "rank": zod.number(),
+  "name": zod.string(),
+  "points": zod.number(),
+  "avatarUrl": zod.string().nullish(),
+  "isCurrentUser": zod.boolean()
+})),
+  "userWeeklyPosition": zod.number().nullish(),
+  "userAllTimePosition": zod.number().nullish(),
+  "userWeeklyPoints": zod.number(),
+  "userAllTimePoints": zod.number()
 })
 
 

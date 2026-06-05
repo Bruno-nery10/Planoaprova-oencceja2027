@@ -8,12 +8,30 @@ import { AnswerQuestionBody } from "@workspace/api-zod";
 const router = Router();
 
 async function checkAndUnlockAchievements(userId: number) {
-  const [{ value: totalAnswers }] = await db.select({ value: count() }).from(userAnswersTable).where(eq(userAnswersTable.userId, userId));
-  
+  const answers = await db.select({ createdAt: userAnswersTable.createdAt }).from(userAnswersTable).where(eq(userAnswersTable.userId, userId));
+  const totalAnswers = answers.length;
+
   const milestones: Record<number, string> = {
     1: "first_question",
     100: "100_questions",
     500: "500_questions",
+  };
+
+  // Compute current streak
+  const daySet = new Set(answers.map(a => new Date(a.createdAt).toISOString().split("T")[0] as string));
+  let streak = 0;
+  const today = new Date();
+  for (let i = 0; i < 60; i++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    if (daySet.has(d.toISOString().split("T")[0]!)) streak++;
+    else break;
+  }
+
+  const streakMilestones: Record<number, string> = {
+    7: "7_day_streak",
+    14: "14_day_streak",
+    30: "30_day_streak",
   };
 
   const unlockedIds = (await db.select({ achievementId: userAchievementsTable.achievementId })
@@ -21,10 +39,21 @@ async function checkAndUnlockAchievements(userId: number) {
     .where(eq(userAchievementsTable.userId, userId))).map(r => r.achievementId);
 
   for (const [threshold, condition] of Object.entries(milestones)) {
-    if (Number(totalAnswers) >= Number(threshold)) {
+    if (totalAnswers >= Number(threshold)) {
       const [achievement] = await db.select().from(achievementsTable).where(eq(achievementsTable.condition, condition)).limit(1);
       if (achievement && !unlockedIds.includes(achievement.id)) {
         await db.insert(userAchievementsTable).values({ userId, achievementId: achievement.id });
+        unlockedIds.push(achievement.id);
+      }
+    }
+  }
+
+  for (const [days, condition] of Object.entries(streakMilestones)) {
+    if (streak >= Number(days)) {
+      const [achievement] = await db.select().from(achievementsTable).where(eq(achievementsTable.condition, condition)).limit(1);
+      if (achievement && !unlockedIds.includes(achievement.id)) {
+        await db.insert(userAchievementsTable).values({ userId, achievementId: achievement.id });
+        unlockedIds.push(achievement.id);
       }
     }
   }

@@ -11,6 +11,7 @@ import dailyRouter from "./daily";
 import achievementsRouter from "./achievements";
 import adminRouter from "./admin";
 import aiRouter from "./ai/index";
+import rankingRouter from "./ranking";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(dailyRouter);
 router.use(achievementsRouter);
 router.use(adminRouter);
 router.use(aiRouter);
+router.use(rankingRouter);
 
 export default router;

@@ -18,6 +18,7 @@ tags:
   - name: achievements
   - name: dashboard
   - name: admin
+  - name: ranking
   - name: openai
     description: Professor IA — chat com IA especializada no ENCCEJA
 
@@ -599,6 +600,19 @@ paths:
                     items:
                       $ref: "#/components/schemas/MissionSession"
 
+  /ranking:
+    get:
+      operationId: getRanking
+      tags: [ranking]
+      summary: Get leaderboard (weekly + all-time + user position)
+      responses:
+        "200":
+          description: Ranking data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RankingData"
+
   /admin/essay-themes:
     post:
       operationId: adminCreateEssayTheme
@@ -1013,7 +1027,7 @@ components:
 
     DashboardStats:
       type: object
-      required: [hoursStudied, questionsAnswered, correctRate, simulationsCompleted, currentStreak, totalPoints, motivationalPhrase]
+      required: [hoursStudied, questionsAnswered, correctRate, simulationsCompleted, currentStreak, bestStreak, totalPoints, motivationalPhrase]
       properties:
         hoursStudied:
           type: number
@@ -1025,12 +1039,56 @@ components:
           type: integer
         currentStreak:
           type: integer
+        bestStreak:
+          type: integer
+        nextMilestone:
+          type: integer
+          nullable: true
         totalPoints:
           type: integer
         pointsToApproval:
           type: integer
         motivationalPhrase:
           type: string
+
+    RankingEntry:
+      type: object
+      required: [rank, name, points, isCurrentUser]
+      properties:
+        rank:
+          type: integer
+        name:
+          type: string
+        points:
+          type: integer
+        avatarUrl:
+          type: string
+          nullable: true
+        isCurrentUser:
+          type: boolean
+
+    RankingData:
+      type: object
+      required: [weekly, allTime, userWeeklyPoints, userAllTimePoints]
+      properties:
+        weekly:
+          type: array
+          items:
+            $ref: "#/components/schemas/RankingEntry"
+        allTime:
+          type: array
+          items:
+            $ref: "#/components/schemas/RankingEntry"
+        userWeeklyPosition:
+          type: integer
+          nullable: true
+        userAllTimePosition:
+          type: integer
+          nullable: true
+        userWeeklyPoints:
+          type: integer
+        userAllTimePoints:
+          type: integer
 
     ApprovalMapItem:
       type: object

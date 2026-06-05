@@ -238,9 +238,28 @@ export interface DashboardStats {
   correctRate: number;
   simulationsCompleted: number;
   currentStreak: number;
+  bestStreak: number;
+  nextMilestone?: number | null;
   totalPoints: number;
   pointsToApproval?: number;
   motivationalPhrase: string;
+}
+
+export interface RankingEntry {
+  rank: number;
+  name: string;
+  points: number;
+  avatarUrl?: string | null;
+  isCurrentUser: boolean;
+}
+
+export interface RankingData {
+  weekly: RankingEntry[];
+  allTime: RankingEntry[];
+  userWeeklyPosition?: number | null;
+  userAllTimePosition?: number | null;
+  userWeeklyPoints: number;
+  userAllTimePoints: number;
 }
 
 export interface ApprovalMapItem {

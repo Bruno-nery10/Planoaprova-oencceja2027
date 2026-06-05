@@ -559,21 +559,27 @@ async function seed() {
   }
 
   // ── ACHIEVEMENTS ──────────────────────────────────────────────────────────
-  const existingAch = await db.select().from(achievementsTable);
-  if (existingAch.length === 0) {
-    await db.insert(achievementsTable).values([
-      { title: "Primeiro Passo", description: "Responda sua primeira questão.", icon: "🌟", condition: "first_question", sortOrder: 1 },
-      { title: "Estudioso", description: "Responda 100 questões.", icon: "📚", condition: "100_questions", sortOrder: 2 },
-      { title: "Dedicado", description: "Responda 500 questões.", icon: "🏆", condition: "500_questions", sortOrder: 3 },
-      { title: "Simuladeiro", description: "Complete seu primeiro simulado.", icon: "🎯", condition: "first_simulation", sortOrder: 4 },
-      { title: "Escritor", description: "Escreva sua primeira redação.", icon: "✍️", condition: "first_essay", sortOrder: 5 },
-      { title: "Maratonista", description: "Estude 7 dias seguidos.", icon: "🔥", condition: "7_day_streak", sortOrder: 6 },
-      { title: "Aprovado Virtual", description: "Acumule 500 pontos.", icon: "🎓", condition: "500_points", sortOrder: 7 },
-      { title: "Explorador", description: "Acesse 5 salas de estudo diferentes.", icon: "🗺️", condition: "5_rooms", sortOrder: 8 },
-    ]);
-    console.log("Achievements seeded.");
+  const allAchievements = [
+    { title: "Primeiro Passo", description: "Responda sua primeira questão.", icon: "🌟", condition: "first_question", sortOrder: 1 },
+    { title: "Estudioso", description: "Responda 100 questões.", icon: "📚", condition: "100_questions", sortOrder: 2 },
+    { title: "Dedicado", description: "Responda 500 questões.", icon: "🏆", condition: "500_questions", sortOrder: 3 },
+    { title: "Simuladeiro", description: "Complete seu primeiro simulado.", icon: "🎯", condition: "first_simulation", sortOrder: 4 },
+    { title: "Escritor", description: "Escreva sua primeira redação.", icon: "✍️", condition: "first_essay", sortOrder: 5 },
+    { title: "Maratonista", description: "Estude 7 dias seguidos.", icon: "🔥", condition: "7_day_streak", sortOrder: 6 },
+    { title: "Aprovado Virtual", description: "Acumule 500 pontos.", icon: "🎓", condition: "500_points", sortOrder: 7 },
+    { title: "Explorador", description: "Acesse 5 salas de estudo diferentes.", icon: "🗺️", condition: "5_rooms", sortOrder: 8 },
+    { title: "Sequência de Fogo", description: "Estude 14 dias consecutivos.", icon: "🔥🔥", condition: "14_day_streak", sortOrder: 9 },
+    { title: "Lenda do ENCCEJA", description: "Estude 30 dias consecutivos.", icon: "⚡", condition: "30_day_streak", sortOrder: 10 },
+  ];
+
+  const existingAch = await db.select({ condition: achievementsTable.condition }).from(achievementsTable);
+  const existingConditions = new Set(existingAch.map(a => a.condition));
+  const toInsert = allAchievements.filter(a => !existingConditions.has(a.condition));
+  if (toInsert.length > 0) {
+    await db.insert(achievementsTable).values(toInsert);
+    console.log(`Achievements seeded: ${toInsert.map(a => a.condition).join(", ")}`);
   } else {
-    console.log("Achievements already exist, skipping.");
+    console.log("All achievements already exist, skipping.");
   }
 
   // ── DAILY CHALLENGE ───────────────────────────────────────────────────────

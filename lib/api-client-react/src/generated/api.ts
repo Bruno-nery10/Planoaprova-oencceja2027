@@ -44,6 +44,7 @@ import type {
   ListStudentsParams,
   ProgressSummary,
   Question,
+  RankingData,
   Room,
   RoomDetail,
   RoomProgress,
@@ -2486,6 +2487,83 @@ export function useGetMissionHistory<TData = Awaited<ReturnType<typeof getMissio
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetMissionHistoryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetRankingUrl = () => {
+
+
+
+
+  return `/api/ranking`
+}
+
+/**
+ * @summary Get leaderboard (weekly + all-time + user position)
+ */
+export const getRanking = async ( options?: RequestInit): Promise<RankingData> => {
+
+  return customFetch<RankingData>(getGetRankingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRankingQueryKey = () => {
+    return [
+    `/api/ranking`
+    ] as const;
+    }
+
+
+export const getGetRankingQueryOptions = <TData = Awaited<ReturnType<typeof getRanking>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRanking>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRankingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRanking>>> = ({ signal }) => getRanking({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRanking>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRankingQueryResult = NonNullable<Awaited<ReturnType<typeof getRanking>>>
+export type GetRankingQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get leaderboard (weekly + all-time + user position)
+ */
+
+export function useGetRanking<TData = Awaited<ReturnType<typeof getRanking>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRanking>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRankingQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
