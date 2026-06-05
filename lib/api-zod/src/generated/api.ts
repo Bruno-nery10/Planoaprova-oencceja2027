@@ -261,6 +261,33 @@ export const GetSimulationResponse = zod.object({
 
 
 /**
+ * @summary Get gabarito comentado for a completed simulation
+ */
+export const GetSimulationGabaritoParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetSimulationGabaritoResponse = zod.object({
+  "simulationId": zod.number(),
+  "score": zod.number(),
+  "correctCount": zod.number(),
+  "totalQuestions": zod.number(),
+  "items": zod.array(zod.object({
+  "questionId": zod.number(),
+  "statement": zod.string(),
+  "alternatives": zod.array(zod.object({
+  "key": zod.string().optional(),
+  "text": zod.string().optional()
+})),
+  "selectedKey": zod.string().nullish(),
+  "correctKey": zod.string(),
+  "correct": zod.boolean(),
+  "explanation": zod.string()
+}))
+})
+
+
+/**
  * @summary Submit simulation answers
  */
 export const SubmitSimulationParams = zod.object({
@@ -401,6 +428,24 @@ export const GetWeeklyProgressResponseItem = zod.object({
   "pointsEarned": zod.number()
 })
 export const GetWeeklyProgressResponse = zod.array(GetWeeklyProgressResponseItem)
+
+
+/**
+ * @summary Get personalized weekly study plan
+ */
+export const GetStudyPlanResponse = zod.object({
+  "priorities": zod.array(zod.object({
+  "roomId": zod.number(),
+  "roomName": zod.string(),
+  "subject": zod.string(),
+  "correctRate": zod.number(),
+  "questionsAnswered": zod.number(),
+  "priority": zod.string(),
+  "weeklyGoal": zod.string()
+})),
+  "weeklyTarget": zod.string(),
+  "simulationRecommended": zod.boolean()
+})
 
 
 /**

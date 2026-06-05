@@ -1,27 +1,161 @@
 import { useState } from "react";
-import { Link, useRoute, useLocation } from "wouter";
-import { ChevronLeft, CheckCircle2, XCircle, ArrowRight, Trophy } from "lucide-react";
+import { Link, useRoute } from "wouter";
+import { ChevronLeft, CheckCircle2, XCircle, ArrowRight, Trophy, ChevronDown, ChevronUp, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useGetSimulation, useSubmitSimulation } from "@workspace/api-client-react";
+import { useGetSimulation, useSubmitSimulation, useGetSimulationGabarito } from "@workspace/api-client-react";
 
-const altKeys = ["A", "B", "C", "D", "E"];
+const altLabels = ["A", "B", "C", "D", "E"];
+
+interface GabaritoItem {
+  questionId: number;
+  statement: string;
+  alternatives: Array<{ key: string; text: string }>;
+  selectedKey: string | null;
+  correctKey: string;
+  correct: boolean;
+  explanation: string;
+}
+
+function AlternativeRow({ alt, label, isCorrect, isSelected }: {
+  alt: { key: string; text: string };
+  label: string;
+  isCorrect: boolean;
+  isSelected: boolean;
+}) {
+  const wrongSelected = isSelected && !isCorrect;
+  const showCorrect = isCorrect;
+
+  let rowClass = "flex items-start gap-3 p-3 rounded-xl border text-sm ";
+  let labelClass = "w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 ";
+
+  if (showCorrect) {
+    rowClass += "border-emerald-300 bg-emerald-50";
+    labelClass += "bg-emerald-500 text-white";
+  } else if (wrongSelected) {
+    rowClass += "border-red-300 bg-red-50";
+    labelClass += "bg-red-500 text-white";
+  } else {
+    rowClass += "border-border bg-card";
+    labelClass += "bg-muted text-muted-foreground";
+  }
+
+  return (
+    <div className={rowClass}>
+      <span className={labelClass}>{label}</span>
+      <span className="flex-1 leading-relaxed">{alt.text}</span>
+      {showCorrect && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />}
+      {wrongSelected && <XCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />}
+    </div>
+  );
+}
+
+function GabaritoQuestionCard({ item, index }: { item: GabaritoItem; index: number }) {
+  const [open, setOpen] = useState(true);
+  const alternatives = item.alternatives as Array<{ key: string; text: string }>;
+
+  return (
+    <Card className={`border-0 shadow-sm ${item.correct ? "border-l-4 border-l-emerald-500" : "border-l-4 border-l-red-400"}`}>
+      <CardHeader
+        className="pb-2 cursor-pointer select-none"
+        onClick={() => setOpen(o => !o)}
+      >
+        <div className="flex items-start gap-3">
+          {item.correct
+            ? <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+            : <XCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />}
+          <span className="text-sm font-semibold flex-1 leading-snug">
+            {index + 1}. {item.statement}
+          </span>
+          {open ? <ChevronUp className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" /> : <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />}
+        </div>
+        {!item.correct && item.selectedKey && (
+          <div className="pl-8 flex flex-wrap gap-4 text-xs mt-1">
+            <span className="text-red-600 font-medium">
+              Sua resposta: <strong>{item.selectedKey.toUpperCase()}</strong>
+            </span>
+            <span className="text-emerald-700 font-medium">
+              Correta: <strong>{item.correctKey.toUpperCase()}</strong>
+            </span>
+          </div>
+        )}
+        {!item.selectedKey && (
+          <p className="pl-8 text-xs text-muted-foreground mt-1">Não respondida</p>
+        )}
+      </CardHeader>
+      {open && (
+        <CardContent className="space-y-2 pt-0">
+          {alternatives.map((alt, idx) => (
+            <AlternativeRow
+              key={alt.key}
+              alt={alt}
+              label={altLabels[idx] ?? alt.key}
+              isCorrect={alt.key === item.correctKey}
+              isSelected={alt.key === item.selectedKey}
+            />
+          ))}
+          {item.explanation && (
+            <div className="flex items-start gap-2 mt-3 p-3 bg-blue-50 border border-blue-100 rounded-xl">
+              <Lightbulb className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+              <p className="text-xs text-blue-800 leading-relaxed">{item.explanation}</p>
+            </div>
+          )}
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
+function GabaritoSection({ items }: { items: GabaritoItem[] }) {
+  const [expanded, setExpanded] = useState(true);
+  const correct = items.filter(i => i.correct).length;
+
+  return (
+    <div>
+      <button
+        onClick={() => setExpanded(e => !e)}
+        className="w-full flex items-center justify-between p-4 bg-card rounded-2xl border shadow-sm hover:bg-muted/30 transition-colors"
+      >
+        <div className="flex items-center gap-2">
+          <span className="text-lg">📋</span>
+          <span className="font-bold text-base">Ver Gabarito Comentado</span>
+          <Badge variant="secondary" className="ml-1 text-xs">
+            {correct}/{items.length} corretas
+          </Badge>
+        </div>
+        {expanded
+          ? <ChevronUp className="w-5 h-5 text-muted-foreground" />
+          : <ChevronDown className="w-5 h-5 text-muted-foreground" />}
+      </button>
+
+      {expanded && (
+        <div className="space-y-3 mt-3">
+          {items.map((item, i) => (
+            <GabaritoQuestionCard key={item.questionId} item={item} index={i} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function ActiveSimulation() {
   const [, params] = useRoute("/simulation/:id");
   const id = parseInt(params?.id || "0");
-  const [, setLocation] = useLocation();
-
-  const { data: sim, isLoading } = useGetSimulation(id);
-  const mutation = useSubmitSimulation();
 
   const [current, setCurrent] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [submitResult, setSubmitResult] = useState<any>(null);
+
+  const { data: sim, isLoading } = useGetSimulation(id);
+  const mutation = useSubmitSimulation();
+  // Only fetch gabarito for already-completed simulations (not needed for fresh submit)
+  const gabaritoSimId = (!submitted && sim?.status === "completed") ? id : 0;
+  const { data: gabaritoData } = useGetSimulationGabarito(gabaritoSimId);
 
   const questions = sim?.questions || [];
   const q = questions[current];
@@ -58,10 +192,55 @@ export default function ActiveSimulation() {
 
   if (!sim) return <p className="text-muted-foreground">Simulado não encontrado.</p>;
 
-  // Completed - show results
-  if (sim.status === "completed" || submitResult) {
+  // --- RESULTS SCREEN ---
+  const isCompleted = sim.status === "completed" || !!submitResult;
+  if (isCompleted) {
     const result = submitResult || sim;
     const pct = result.score ?? 0;
+
+    // Build gabarito items from best available source:
+    // 1. Fresh submit result (has details + questions already loaded)
+    // 2. Persisted gabarito from API
+    // 3. Questions-only fallback (no user answers available)
+    let gabaritoItems: GabaritoItem[] = [];
+
+    if (submitResult?.details && questions.length > 0) {
+      const questionMap = new Map(questions.map((q: any) => [q.id, q]));
+      gabaritoItems = submitResult.details.map((d: any) => {
+        const q: any = questionMap.get(d.questionId);
+        return {
+          questionId: d.questionId,
+          statement: q?.statement ?? "",
+          alternatives: (q?.alternatives ?? []) as Array<{ key: string; text: string }>,
+          selectedKey: d.selectedKey,
+          correctKey: d.correctKey,
+          correct: d.correct,
+          explanation: d.explanation ?? q?.explanation ?? "",
+        };
+      }).filter((i: GabaritoItem) => i.statement);
+    } else if (gabaritoData?.items && gabaritoData.items.length > 0) {
+      gabaritoItems = gabaritoData.items.map((item: any) => ({
+        questionId: item.questionId,
+        statement: item.statement,
+        alternatives: item.alternatives as Array<{ key: string; text: string }>,
+        selectedKey: item.selectedKey,
+        correctKey: item.correctKey,
+        correct: item.correct,
+        explanation: item.explanation,
+      }));
+    } else if (questions.length > 0) {
+      // Fallback: show questions with correct answer highlighted but no user selection
+      gabaritoItems = questions.map((q: any) => ({
+        questionId: q.id,
+        statement: q.statement,
+        alternatives: (q.alternatives ?? []) as Array<{ key: string; text: string }>,
+        selectedKey: null,
+        correctKey: q.correctKey ?? "",
+        correct: false,
+        explanation: q.explanation ?? "",
+      }));
+    }
+
     return (
       <div className="space-y-6 max-w-2xl mx-auto">
         <div className="flex items-center gap-3">
@@ -71,46 +250,40 @@ export default function ActiveSimulation() {
           <h1 className="text-xl font-bold">Resultado do Simulado</h1>
         </div>
 
-        <Card className="border-0 shadow-sm text-center">
-          <CardContent className="p-10">
-            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 ${pct >= 60 ? "bg-green-100" : "bg-red-50"}`}>
-              <Trophy className={`w-10 h-10 ${pct >= 60 ? "text-green-600" : "text-red-400"}`} />
+        {/* Score card */}
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-8 text-center">
+            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 ${pct >= 60 ? "bg-emerald-100" : "bg-red-50"}`}>
+              <Trophy className={`w-10 h-10 ${pct >= 60 ? "text-emerald-600" : "text-red-400"}`} />
             </div>
-            <p className="text-4xl font-bold mb-1">{pct.toFixed(0)}%</p>
-            <p className="text-muted-foreground mb-2">{result.correctCount}/{result.totalQuestions} acertos</p>
-            <Progress value={pct} className="h-3 mb-6 max-w-xs mx-auto" />
-            <p className={`font-semibold mb-6 ${pct >= 60 ? "text-green-600" : "text-orange-500"}`}>
-              {pct >= 60 ? "Parabéns! Você seria aprovado com essa nota." : "Continue praticando — você está evoluindo!"}
+            <p className="text-5xl font-black mb-1">{pct.toFixed(0)}%</p>
+            <p className="text-muted-foreground mb-4 text-sm">
+              {result.correctCount ?? 0}/{result.totalQuestions ?? questions.length} acertos
             </p>
-            <Button asChild><Link href="/simulation">Voltar aos Simulados</Link></Button>
+            <Progress value={pct} className="h-3 mb-5 max-w-xs mx-auto" />
+            <p className={`font-semibold mb-6 ${pct >= 60 ? "text-emerald-600" : "text-orange-500"}`}>
+              {pct >= 60
+                ? "🎉 Parabéns! Você seria aprovado com essa nota."
+                : "💪 Continue praticando — você está evoluindo!"}
+            </p>
+            <div className="flex gap-3 justify-center flex-wrap">
+              <Button variant="outline" asChild>
+                <Link href="/simulation">Voltar aos Simulados</Link>
+              </Button>
+              <Button asChild>
+                <Link href="/rooms">Praticar Questões</Link>
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
-        {/* Answer review */}
-        {result.details && (
-          <div className="space-y-3">
-            <h2 className="font-bold text-lg">Revisão das Questões</h2>
-            {questions.map((q: any, idx: number) => {
-              const detail = result.details?.find((d: any) => d.questionId === q.id);
-              const isCorrect = detail?.correct;
-              return (
-                <Card key={q.id} className={`border-0 shadow-sm ${isCorrect ? "border-l-4 border-l-green-500" : "border-l-4 border-l-red-400"}`}>
-                  <CardContent className="p-4">
-                    <div className="flex items-start gap-3 mb-3">
-                      {isCorrect ? <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0 mt-0.5" /> : <XCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />}
-                      <p className="text-sm font-medium">{idx + 1}. {q.statement}</p>
-                    </div>
-                    {q.explanation && <p className="text-xs text-muted-foreground pl-8">{q.explanation}</p>}
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        )}
+        {/* Gabarito comentado */}
+        {gabaritoItems.length > 0 && <GabaritoSection items={gabaritoItems} />}
       </div>
     );
   }
 
+  // --- SIMULATION IN PROGRESS ---
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
       <div className="flex items-center gap-3">
@@ -119,7 +292,9 @@ export default function ActiveSimulation() {
         </Button>
         <div className="flex-1">
           <div className="flex items-center justify-between mb-1">
-            <span className="font-bold text-sm">Simulado {sim.id} — {sim.level === "EF" ? "Ensino Fundamental" : "Ensino Médio"}</span>
+            <span className="font-bold text-sm">
+              Simulado {sim.id} — {sim.level === "EF" ? "Ensino Fundamental" : "Ensino Médio"}
+            </span>
             <span className="text-sm text-muted-foreground">{current + 1}/{questions.length}</span>
           </div>
           <Progress value={((current + 1) / questions.length) * 100} className="h-1.5" />
@@ -144,7 +319,7 @@ export default function ActiveSimulation() {
                   className={`w-full text-left p-4 rounded-xl border transition-all flex items-start gap-3 ${isSelected ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}
                 >
                   <span className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${isSelected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
-                    {altKeys[idx]}
+                    {altLabels[idx]}
                   </span>
                   <span className="text-sm pt-0.5">{alt.text}</span>
                 </button>

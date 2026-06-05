@@ -16,24 +16,12 @@ function shuffleArray<T>(arr: T[]): T[] {
   return a;
 }
 
-/**
- * Interleave questions across rooms (subjects) using round-robin so the student
- * never sees 5 Matemática questions in a row. Each room contributes questions
- * in turn until the target count is reached.
- *
- * Priority per room:
- *   1. Questions never answered by this student
- *   2. Answered but not in recent simulations
- *   3. Recently used (last 5 sims)
- */
 function buildInterleavedSelection(
   questionsByRoom: Map<number, typeof questionsTable.$inferSelect[]>,
   answeredIds: Set<number>,
   recentSimIds: Set<number>,
   target: number
 ): typeof questionsTable.$inferSelect[] {
-
-  // For each room: build a priority-sorted pool
   const roomQueues: (typeof questionsTable.$inferSelect[])[] = [];
   for (const [, qs] of questionsByRoom) {
     const never   = shuffleArray(qs.filter(q => !answeredIds.has(q.id)));
@@ -44,11 +32,8 @@ function buildInterleavedSelection(
   }
 
   if (roomQueues.length === 0) return [];
-
-  // Shuffle the order of rooms so the first room isn't always the same
   shuffleArray(roomQueues);
 
-  // Round-robin: pick one from each room in turn
   const selected: typeof questionsTable.$inferSelect[] = [];
   const indices = new Array(roomQueues.length).fill(0);
 
@@ -57,13 +42,13 @@ function buildInterleavedSelection(
     for (let r = 0; r < roomQueues.length; r++) {
       if (selected.length >= target) break outer;
       const idx = indices[r];
-      if (idx < roomQueues[r].length) {
-        selected.push(roomQueues[r][idx]);
-        indices[r]++;
+      if (idx! < roomQueues[r]!.length) {
+        selected.push(roomQueues[r]![idx!]!);
+        indices[r]!++;
         anyAdded = true;
       }
     }
-    if (!anyAdded) break; // all rooms exhausted
+    if (!anyAdded) break;
   }
 
   return selected;
@@ -97,11 +82,8 @@ router.post("/simulations", requireAuth(), async (req, res) => {
   if (!user) return res.status(404).json({ error: "User not found" });
 
   const { level, roomIds, questionCount = 20 } = parsed.data;
-
-  // Clamp the requested count to valid range
   const requestedCount = Math.max(1, Math.min(questionCount, 100));
 
-  // Get rooms for this level (or only requested rooms)
   const levelRooms = await db.select().from(roomsTable).where(eq(roomsTable.level, level));
   const targetRoomIds = roomIds && roomIds.length > 0
     ? roomIds.filter(id => levelRooms.some(r => r.id === id))
@@ -111,7 +93,6 @@ router.post("/simulations", requireAuth(), async (req, res) => {
     return res.status(400).json({ error: "No rooms found for this level" });
   }
 
-  // Fetch ALL questions for those rooms
   const allQuestions = await db
     .select()
     .from(questionsTable)
@@ -121,24 +102,19 @@ router.post("/simulations", requireAuth(), async (req, res) => {
     return res.status(400).json({ error: "No questions available for this level" });
   }
 
-  // Fetch what this student has already answered
   const answeredRows = await db
     .select({ questionId: userAnswersTable.questionId })
     .from(userAnswersTable)
     .where(eq(userAnswersTable.userId, user.id));
   const answeredIds = new Set(answeredRows.map(r => r.questionId));
 
-  // Collect question IDs from the last 5 completed simulations
   const recentSims = await db
     .select()
     .from(simulationsTable)
     .where(and(eq(simulationsTable.userId, user.id), eq(simulationsTable.status, "completed")))
     .limit(5);
-  const recentSimIds = new Set(
-    recentSims.flatMap(s => (s.questionIds as number[]))
-  );
+  const recentSimIds = new Set(recentSims.flatMap(s => (s.questionIds as number[])));
 
-  // Group questions by roomId for interleaved selection
   const questionsByRoom = new Map<number, typeof questionsTable.$inferSelect[]>();
   for (const q of allQuestions) {
     const existing = questionsByRoom.get(q.roomId) ?? [];
@@ -146,10 +122,8 @@ router.post("/simulations", requireAuth(), async (req, res) => {
     questionsByRoom.set(q.roomId, existing);
   }
 
-  // Build interleaved selection across rooms/subjects
   const selected = buildInterleavedSelection(questionsByRoom, answeredIds, recentSimIds, requestedCount);
 
-  // Fallback: if somehow we got fewer than requested, just top up from remaining
   if (selected.length < requestedCount) {
     const selectedIds = new Set(selected.map(q => q.id));
     const remaining = shuffleArray(allQuestions.filter(q => !selectedIds.has(q.id)));
@@ -196,8 +170,6 @@ router.get("/simulations/:id", requireAuth(), async (req, res) => {
   if (!sim) return res.status(404).json({ error: "Simulation not found" });
 
   const questionIds = sim.questionIds as number[];
-
-  // Preserve original question order from questionIds array
   const questions = questionIds.length > 0
     ? await db.select().from(questionsTable).where(inArray(questionsTable.id, questionIds))
     : [];
@@ -220,6 +192,52 @@ router.get("/simulations/:id", requireAuth(), async (req, res) => {
       explanation: sim.status === "completed" ? q.explanation : null,
     })),
     createdAt: sim.createdAt,
+  });
+});
+
+// GET /api/simulations/:id/answers  — gabarito comentado
+router.get("/simulations/:id/answers", requireAuth(), async (req, res) => {
+  const id = parseInt(req.params["id"] as string);
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+
+  const clerkId = getAuth(req).userId!;
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
+  if (!user) return res.status(404).json({ error: "User not found" });
+
+  const [sim] = await db.select().from(simulationsTable)
+    .where(and(eq(simulationsTable.id, id), eq(simulationsTable.userId, user.id))).limit(1);
+  if (!sim) return res.status(404).json({ error: "Simulation not found" });
+  if (sim.status !== "completed") return res.status(400).json({ error: "Simulation not completed" });
+
+  const questionIds = sim.questionIds as number[];
+  const questions = questionIds.length > 0
+    ? await db.select().from(questionsTable).where(inArray(questionsTable.id, questionIds))
+    : [];
+  const questionMap = new Map(questions.map(q => [q.id, q]));
+  const orderedQuestions = questionIds.map(qid => questionMap.get(qid)).filter(Boolean) as typeof questions;
+
+  const savedAnswers = (sim.answers ?? []) as Array<{ questionId: number; selectedKey: string; correct: boolean }>;
+  const answerMap = new Map(savedAnswers.map(a => [a.questionId, a]));
+
+  const items = orderedQuestions.map(q => {
+    const saved = answerMap.get(q.id);
+    return {
+      questionId: q.id,
+      statement: q.statement,
+      alternatives: q.alternatives,
+      selectedKey: saved?.selectedKey ?? null,
+      correctKey: q.correctKey,
+      correct: saved?.correct ?? false,
+      explanation: q.explanation,
+    };
+  });
+
+  return res.json({
+    simulationId: sim.id,
+    score: sim.score ?? 0,
+    correctCount: sim.correctCount ?? 0,
+    totalQuestions: sim.totalQuestions,
+    items,
   });
 });
 
@@ -258,11 +276,19 @@ router.post("/simulations/:id/submit", requireAuth(), async (req, res) => {
   const correctCount = details.filter(d => d.correct).length;
   const score = details.length > 0 ? (correctCount / details.length) * 100 : 0;
 
+  // Persist answers for the gabarito
+  const answersToSave = details.map(d => ({
+    questionId: d.questionId,
+    selectedKey: d.selectedKey,
+    correct: d.correct,
+  }));
+
   await db.update(simulationsTable).set({
     status: "completed",
     score,
     correctCount,
     completedAt: new Date(),
+    answers: answersToSave,
   }).where(eq(simulationsTable.id, id));
 
   const pointsEarned = correctCount * 10;

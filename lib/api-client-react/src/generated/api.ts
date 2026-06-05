@@ -51,10 +51,12 @@ import type {
   Simulation,
   SimulationAnswers,
   SimulationDetail,
+  SimulationGabarito,
   SimulationInput,
   SimulationResult,
   StudentsPage,
   StudyContent,
+  StudyPlan,
   UserProfile,
   UserProfileUpdate,
   WeeklyActivity
@@ -1129,6 +1131,83 @@ export function useGetSimulation<TData = Awaited<ReturnType<typeof getSimulation
 
 
 
+export const getGetSimulationGabaritoUrl = (id: number,) => {
+
+
+
+
+  return `/api/simulations/${id}/answers`
+}
+
+/**
+ * @summary Get gabarito comentado for a completed simulation
+ */
+export const getSimulationGabarito = async (id: number, options?: RequestInit): Promise<SimulationGabarito> => {
+
+  return customFetch<SimulationGabarito>(getGetSimulationGabaritoUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSimulationGabaritoQueryKey = (id: number,) => {
+    return [
+    `/api/simulations/${id}/answers`
+    ] as const;
+    }
+
+
+export const getGetSimulationGabaritoQueryOptions = <TData = Awaited<ReturnType<typeof getSimulationGabarito>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSimulationGabarito>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSimulationGabaritoQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSimulationGabarito>>> = ({ signal }) => getSimulationGabarito(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSimulationGabarito>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSimulationGabaritoQueryResult = NonNullable<Awaited<ReturnType<typeof getSimulationGabarito>>>
+export type GetSimulationGabaritoQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get gabarito comentado for a completed simulation
+ */
+
+export function useGetSimulationGabarito<TData = Awaited<ReturnType<typeof getSimulationGabarito>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSimulationGabarito>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSimulationGabaritoQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getSubmitSimulationUrl = (id: number,) => {
 
 
@@ -1792,6 +1871,83 @@ export function useGetWeeklyProgress<TData = Awaited<ReturnType<typeof getWeekly
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetWeeklyProgressQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetStudyPlanUrl = () => {
+
+
+
+
+  return `/api/progress/study-plan`
+}
+
+/**
+ * @summary Get personalized weekly study plan
+ */
+export const getStudyPlan = async ( options?: RequestInit): Promise<StudyPlan> => {
+
+  return customFetch<StudyPlan>(getGetStudyPlanUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStudyPlanQueryKey = () => {
+    return [
+    `/api/progress/study-plan`
+    ] as const;
+    }
+
+
+export const getGetStudyPlanQueryOptions = <TData = Awaited<ReturnType<typeof getStudyPlan>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStudyPlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStudyPlanQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStudyPlan>>> = ({ signal }) => getStudyPlan({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStudyPlan>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStudyPlanQueryResult = NonNullable<Awaited<ReturnType<typeof getStudyPlan>>>
+export type GetStudyPlanQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get personalized weekly study plan
+ */
+
+export function useGetStudyPlan<TData = Awaited<ReturnType<typeof getStudyPlan>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStudyPlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStudyPlanQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

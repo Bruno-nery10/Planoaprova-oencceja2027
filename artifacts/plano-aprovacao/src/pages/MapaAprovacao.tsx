@@ -1,11 +1,11 @@
 import { Link } from "wouter";
-import { CheckCircle2, AlertTriangle, XCircle, BookOpen, ChevronRight, Map } from "lucide-react";
+import { CheckCircle2, AlertTriangle, XCircle, BookOpen, ChevronRight, Map, CalendarCheck, Zap, Target } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useGetProgressByRoom } from "@workspace/api-client-react";
+import { useGetProgressByRoom, useGetStudyPlan } from "@workspace/api-client-react";
 
 interface EnccejaArea {
   id: string;
@@ -219,6 +219,86 @@ function OverallSummary({ byRoom }: { byRoom: RoomData[] }) {
   );
 }
 
+const PRIORITY_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
+  alta: { label: "Alta prioridade", color: "text-red-700", bg: "bg-red-100 border-red-200" },
+  média: { label: "Média prioridade", color: "text-amber-700", bg: "bg-amber-100 border-amber-200" },
+  baixa: { label: "Em dia", color: "text-emerald-700", bg: "bg-emerald-100 border-emerald-200" },
+};
+
+function StudyPlanCard() {
+  const { data: plan, isLoading } = useGetStudyPlan();
+
+  if (isLoading) return <Skeleton className="h-44 rounded-2xl" />;
+  if (!plan) return null;
+
+  const priorities = (plan.priorities ?? []) as Array<{
+    roomId: number; roomName: string; subject: string;
+    correctRate: number; questionsAnswered: number; priority: string; weeklyGoal: string;
+  }>;
+
+  return (
+    <Card className="border-0 shadow-sm bg-gradient-to-br from-primary/5 to-primary/10 border border-primary/10">
+      <CardHeader className="pb-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CalendarCheck className="w-5 h-5 text-primary" />
+            <CardTitle className="text-base font-bold">📚 Plano desta Semana</CardTitle>
+          </div>
+          {plan.simulationRecommended && (
+            <Badge className="bg-orange-100 text-orange-700 border border-orange-200 text-xs shrink-0">
+              <Zap className="w-3 h-3 mr-1" /> Faça um simulado!
+            </Badge>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground leading-relaxed mt-1">{plan.weeklyTarget}</p>
+      </CardHeader>
+      <CardContent className="space-y-2 pt-0">
+        {priorities.length === 0 ? (
+          <div className="flex items-center gap-2 text-sm text-emerald-700 font-medium py-1">
+            <CheckCircle2 className="w-4 h-4" /> Todas as matérias estão em dia! Mantenha o ritmo.
+          </div>
+        ) : (
+          priorities.map((p, i) => {
+            const cfg = PRIORITY_CONFIG[p.priority] ?? PRIORITY_CONFIG["baixa"]!;
+            return (
+              <Link href={`/rooms/${p.roomId}`} key={p.roomId}>
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/70 hover:bg-white hover:shadow-sm transition-all cursor-pointer border border-white/50">
+                  <div className="w-7 h-7 rounded-full bg-primary/10 text-primary font-black text-sm flex items-center justify-center shrink-0">
+                    {i + 1}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <p className="text-sm font-semibold truncate">{p.subject.split(" ")[0]}</p>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${cfg.bg} ${cfg.color} shrink-0`}>
+                        {cfg.label}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground truncate">{p.weeklyGoal}</p>
+                  </div>
+                  {p.questionsAnswered > 0 && (
+                    <div className="text-right shrink-0">
+                      <p className="text-sm font-black">{p.correctRate}%</p>
+                      <p className="text-[10px] text-muted-foreground">acerto</p>
+                    </div>
+                  )}
+                  <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                </div>
+              </Link>
+            );
+          })
+        )}
+        {plan.simulationRecommended && (
+          <Link href="/simulation">
+            <Button size="sm" className="w-full mt-1 h-8 text-xs">
+              <Target className="w-3.5 h-3.5 mr-1.5" /> Fazer Simulado desta Semana
+            </Button>
+          </Link>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function MapaAprovacao() {
   const { data: byRoom, isLoading } = useGetProgressByRoom();
   const rooms: RoomData[] = (byRoom as RoomData[]) || [];
@@ -256,6 +336,9 @@ export default function MapaAprovacao() {
           <XCircle className="w-3.5 h-3.5 text-red-500" /> <span className="font-semibold text-red-700">❌ Precisa Melhorar (&lt;40%)</span>
         </div>
       </div>
+
+      {/* Weekly study plan */}
+      <StudyPlanCard />
 
       {/* Overall summary */}
       {!isLoading && rooms.length > 0 && <OverallSummary byRoom={rooms} />}

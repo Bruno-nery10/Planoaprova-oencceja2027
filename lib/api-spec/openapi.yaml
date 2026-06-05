@@ -287,6 +287,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/SimulationDetail"
 
+  /simulations/{id}/answers:
+    get:
+      operationId: getSimulationGabarito
+      tags: [simulations]
+      summary: Get gabarito comentado for a completed simulation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Gabarito
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationGabarito"
+
   /simulations/{id}/submit:
     post:
       operationId: submitSimulation
@@ -439,6 +458,19 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/WeeklyActivity"
+
+  /progress/study-plan:
+    get:
+      operationId: getStudyPlan
+      tags: [progress]
+      summary: Get personalized weekly study plan
+      responses:
+        "200":
+          description: Study plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudyPlan"
 
   /dashboard/stats:
     get:
@@ -898,6 +930,81 @@ components:
           type: string
         explanation:
           type: ["string", "null"]
+
+    SimulationGabarito:
+      type: object
+      required: [simulationId, score, correctCount, totalQuestions, items]
+      properties:
+        simulationId:
+          type: integer
+        score:
+          type: number
+        correctCount:
+          type: integer
+        totalQuestions:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SimulationGabaritoItem"
+
+    SimulationGabaritoItem:
+      type: object
+      required: [questionId, statement, alternatives, correctKey, correct, explanation]
+      properties:
+        questionId:
+          type: integer
+        statement:
+          type: string
+        alternatives:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              text:
+                type: string
+        selectedKey:
+          type: ["string", "null"]
+        correctKey:
+          type: string
+        correct:
+          type: boolean
+        explanation:
+          type: string
+
+    StudyPlan:
+      type: object
+      required: [priorities, weeklyTarget, simulationRecommended]
+      properties:
+        priorities:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudyPlanPriority"
+        weeklyTarget:
+          type: string
+        simulationRecommended:
+          type: boolean
+
+    StudyPlanPriority:
+      type: object
+      required: [roomId, roomName, subject, correctRate, questionsAnswered, priority, weeklyGoal]
+      properties:
+        roomId:
+          type: integer
+        roomName:
+          type: string
+        subject:
+          type: string
+        correctRate:
+          type: number
+        questionsAnswered:
+          type: integer
+        priority:
+          type: string
+        weeklyGoal:
+          type: string
 
     EssayInput:
       type: object

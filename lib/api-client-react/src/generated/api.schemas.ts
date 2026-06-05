@@ -166,6 +166,46 @@ export interface SimulationResult {
   details: SimulationAnswerDetail[];
 }
 
+export type SimulationGabaritoItemAlternativesItem = {
+  key?: string;
+  text?: string;
+};
+
+export interface SimulationGabaritoItem {
+  questionId: number;
+  statement: string;
+  alternatives: SimulationGabaritoItemAlternativesItem[];
+  /** @nullable */
+  selectedKey?: string | null;
+  correctKey: string;
+  correct: boolean;
+  explanation: string;
+}
+
+export interface SimulationGabarito {
+  simulationId: number;
+  score: number;
+  correctCount: number;
+  totalQuestions: number;
+  items: SimulationGabaritoItem[];
+}
+
+export interface StudyPlanPriority {
+  roomId: number;
+  roomName: string;
+  subject: string;
+  correctRate: number;
+  questionsAnswered: number;
+  priority: string;
+  weeklyGoal: string;
+}
+
+export interface StudyPlan {
+  priorities: StudyPlanPriority[];
+  weeklyTarget: string;
+  simulationRecommended: boolean;
+}
+
 export interface EssayInput {
   themeId: number;
   text: string;
