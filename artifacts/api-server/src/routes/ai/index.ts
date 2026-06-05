@@ -74,16 +74,16 @@ const CURRICULO: Record<string, { topics: string[]; prioridade: string[] }> = {
 };
 
 function inferCurriculo(roomName: string, level: string): { topics: string[]; prioridade: string[] } {
-  const n = roomName.toLowerCase();
+  const n = roomName.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (level === "EF") {
-    if (n.includes("matemát") || n.includes("matemat")) return CURRICULO.matematica_ef;
-    if (n.includes("ciênc") || n.includes("cienc") || n.includes("natureza")) return CURRICULO.ciencias_ef;
-    if (n.includes("histór") || n.includes("histor") || n.includes("geograf")) return CURRICULO.historia_geo_ef;
+    if (n.includes("matem")) return CURRICULO.matematica_ef;
+    if (n.includes("cienc") || n.includes("natureza")) return CURRICULO.ciencias_ef;
+    if (n.includes("histor") || n.includes("geograf")) return CURRICULO.historia_geo_ef;
     return CURRICULO.linguagens_ef;
   } else {
-    if (n.includes("matemát") || n.includes("matemat")) return CURRICULO.matematica_em;
-    if (n.includes("linguag")) return CURRICULO.linguagens_em;
-    if (n.includes("human")) return CURRICULO.humanas_em;
+    if (n.includes("matem")) return CURRICULO.matematica_em;
+    if (n.includes("linguag") || n.includes("portugu") || n.includes("lingua")) return CURRICULO.linguagens_em;
+    if (n.includes("histor") || n.includes("geograf") || n.includes("human")) return CURRICULO.humanas_em;
     return CURRICULO.natureza_em;
   }
 }
@@ -793,6 +793,13 @@ Mensagem do aluno: ${content.trim()}`;
       res.write(`data: ${JSON.stringify({ validation: validationPayload })}\n\n`);
     }
 
+    // Emit the question event BEFORE the AI stream so it is guaranteed to arrive
+    // even if the SSE connection drops mid-stream. The frontend buffers it and
+    // displays it 2 seconds after the AI explanation finishes (done event).
+    if (questionToEmit) {
+      res.write(`data: ${JSON.stringify({ question: questionToEmit })}\n\n`);
+    }
+
     let fullResponse = "";
     const stream = await openai.chat.completions.create({
       model: "gpt-4o-mini",
@@ -813,12 +820,6 @@ Mensagem do aluno: ${content.trim()}`;
       .insert(messages)
       .values({ conversationId: convId, role: "assistant", content: fullResponse })
       .returning();
-
-    // Emit the next question (or Q1 on mission start) AFTER the AI text.
-    // The frontend renders a QuestionCard from this event — the AI never writes questions.
-    if (questionToEmit) {
-      res.write(`data: ${JSON.stringify({ question: questionToEmit })}\n\n`);
-    }
 
     res.write(`data: ${JSON.stringify({ done: true, messageId: savedMsg.id })}\n\n`);
     res.end();

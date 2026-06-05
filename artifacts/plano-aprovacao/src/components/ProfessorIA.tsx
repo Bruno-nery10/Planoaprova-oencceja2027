@@ -374,6 +374,11 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
 
     abortRef.current = new AbortController();
 
+    // Declared outside try so finally can read them for the fallback recovery path.
+    let fullContent = "";
+    let pendingQuestion: QuestionMessage | null = null;
+    let doneReceived = false;
+
     try {
       const res = await fetch(`/api/ai/conversations/${conversationId}/messages`, {
         method: "POST",
@@ -390,11 +395,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-      let fullContent = "";
       let serverMsgId: number | null = null;
-      // Buffer the question event — added to messages AFTER the AI message so
-      // the user reads the explanation first, then sees the question card below.
-      let pendingQuestion: QuestionMessage | null = null;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -429,10 +430,10 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
               setMessages(prev => [...prev, validationMsg]);
             }
 
-            // ── Question event — buffered, inserted AFTER the AI message ──
-            // The AI never writes question text; the server emits the real DB question.
-            // We buffer it here and flush it in the `done` handler so the order is:
-            //   [AI explanation text] → [question card]   (never the reverse)
+            // ── Question event — buffered, shown AFTER the AI message ──
+            // Server emits this BEFORE the AI stream so it is guaranteed to arrive
+            // even if the connection drops mid-stream. We buffer it here and
+            // schedule display in the `done` handler (2s after AI text ends).
             if (data.question) {
               const q = data.question as {
                 id: number; statement: string;
@@ -457,6 +458,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
             }
 
             if (data.done) {
+              doneReceived = true;
               serverMsgId = data.messageId ?? null;
               const finalId = serverMsgId ?? Date.now() + 1;
               const assistantMsg: ChatMessage = {
@@ -497,6 +499,19 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
       setIsTyping(false);
       setStreaming(false);
       setStreamContent("");
+      // Fallback: if the stream closed before the `done` event was received but
+      // the server already sent the question event (which arrives before the AI stream),
+      // still show both the AI message and the question card so nothing is lost.
+      if (!doneReceived && fullContent && pendingQuestion) {
+        const q = pendingQuestion;
+        setMessages(prev => [
+          ...prev,
+          { id: Date.now(), role: "assistant", content: fullContent, createdAt: new Date().toISOString() } as ChatMessage,
+        ]);
+        setTimeout(() => {
+          setMessages(prev => [...prev, q]);
+        }, 2000);
+      }
       textareaRef.current?.focus();
     }
   }, [conversationId, streaming, stopAudio]);
