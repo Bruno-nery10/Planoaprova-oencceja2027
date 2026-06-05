@@ -701,6 +701,22 @@ Mensagem do aluno: ${content.trim()}`;
           .set({ metadata: updatedMissionData })
           .where(eq(conversations.id, convId));
 
+        // Save to user_answers so progress/accuracy tracking reflects mission answers
+        await db.insert(userAnswersTable).values({
+          userId: user.id,
+          questionId: currentQ.id,
+          selectedKey: letter,
+          correct: isCorrect,
+          pointsEarned: isCorrect ? 10 : 0,
+        });
+
+        // Award points for correct answer
+        if (isCorrect) {
+          await db.update(usersTable)
+            .set({ points: user.points + 10 })
+            .where(eq(usersTable.id, user.id));
+        }
+
         // Capture for SSE emit (banner shown before AI text)
         validationPayload = {
           selected: letter,

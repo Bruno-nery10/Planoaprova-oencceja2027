@@ -33,14 +33,14 @@ export default function Study() {
       </div>
 
       <Tabs defaultValue="professor" className="w-full">
-        <TabsList className="w-full grid grid-cols-2 mb-4 h-11 rounded-xl">
-          <TabsTrigger value="professor" className="rounded-lg flex items-center gap-2 text-sm font-semibold">
-            <Bot className="w-4 h-4" />
-            👨‍🏫 Professor IA
+        <TabsList className="w-full grid grid-cols-2 mb-3 h-11 rounded-xl">
+          <TabsTrigger value="professor" className="rounded-lg flex items-center gap-1.5 text-xs sm:text-sm font-semibold">
+            <Bot className="w-4 h-4 shrink-0" />
+            <span>Professor IA</span>
           </TabsTrigger>
-          <TabsTrigger value="conteudo" className="rounded-lg flex items-center gap-2 text-sm font-semibold">
-            <BookOpen className="w-4 h-4" />
-            📖 Material de Estudo
+          <TabsTrigger value="conteudo" className="rounded-lg flex items-center gap-1.5 text-xs sm:text-sm font-semibold">
+            <BookOpen className="w-4 h-4 shrink-0" />
+            <span>Material de Estudo</span>
           </TabsTrigger>
         </TabsList>
 

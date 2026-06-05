@@ -112,7 +112,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* Main Content */}
       <main className="flex-1 h-full overflow-y-auto pt-16 md:pt-0">
-        <div className="p-4 md:p-8 max-w-6xl mx-auto pb-24 md:pb-8">
+        <div className="p-3 md:p-8 max-w-6xl mx-auto pb-20 md:pb-8">
           {children}
         </div>
       </main>

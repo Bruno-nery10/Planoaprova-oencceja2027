@@ -532,7 +532,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-4 h-[600px] bg-background rounded-2xl border p-4">
+      <div className="flex flex-col gap-4 h-[calc(100svh-200px)] min-h-[360px] md:h-[700px] bg-background rounded-2xl border p-4">
         <Skeleton className="h-10 w-48 rounded-xl" />
         <Skeleton className="h-full rounded-xl" />
       </div>
@@ -542,20 +542,20 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
   const isEmpty = messages.length === 0 && !isTyping && !streamContent;
 
   return (
-    <div className="flex flex-col h-[680px] md:h-[700px] bg-background rounded-2xl border-0 shadow-sm overflow-hidden">
+    <div className="flex flex-col h-[calc(100svh-200px)] min-h-[380px] md:h-[700px] bg-background rounded-2xl border-0 shadow-sm overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-primary/10 to-primary/5 border-b shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/20 text-primary flex items-center justify-center">
-            <GraduationCap className="w-5 h-5" />
+      <div className="flex items-center justify-between px-3 md:px-4 py-2.5 md:py-3 bg-gradient-to-r from-primary/10 to-primary/5 border-b shrink-0">
+        <div className="flex items-center gap-2 md:gap-3 min-w-0">
+          <div className="w-8 h-8 md:w-10 md:h-10 rounded-xl bg-primary/20 text-primary flex items-center justify-center shrink-0">
+            <GraduationCap className="w-4 h-4 md:w-5 md:h-5" />
           </div>
-          <div>
-            <p className="font-bold text-sm leading-tight">👨‍🏫 Professor IA</p>
-            <p className="text-[11px] text-muted-foreground">Especialista ENCCEJA · {roomName}</p>
+          <div className="min-w-0">
+            <p className="font-bold text-xs md:text-sm leading-tight">👨‍🏫 Professor IA</p>
+            <p className="text-[10px] md:text-[11px] text-muted-foreground truncate">ENCCEJA · <span className="hidden sm:inline">{roomName}</span><span className="inline sm:hidden">{roomName.split(" ").slice(0, 2).join(" ")}</span></p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-[10px] px-2 py-0.5 text-emerald-600 border-emerald-200 bg-emerald-50">
+        <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
+          <Badge variant="outline" className="text-[10px] px-1.5 md:px-2 py-0.5 text-emerald-600 border-emerald-200 bg-emerald-50 hidden sm:flex">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block mr-1" />
             Online
           </Badge>
@@ -567,8 +567,8 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
               onClick={() => sendMessage("encerrar missão e ver relatório")}
               title="Encerrar missão e ver relatório"
             >
-              <Flag className="w-3 h-3 mr-1" />
-              Encerrar
+              <Flag className="w-3 h-3 md:mr-1" />
+              <span className="hidden md:inline">Encerrar</span>
             </Button>
           )}
           <Button
@@ -587,7 +587,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 py-4 space-y-4 relative"
+        className="flex-1 overflow-y-auto px-3 md:px-4 py-3 md:py-4 space-y-3 md:space-y-4 relative"
       >
         {isEmpty ? (
           <div className="flex flex-col items-center justify-center h-full text-center gap-4 px-4">
@@ -665,15 +665,15 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
       )}
 
       {/* Input area */}
-      <div className="px-4 py-3 border-t bg-background shrink-0">
+      <div className="px-3 md:px-4 py-2.5 md:py-3 border-t bg-background shrink-0">
         <div className="flex gap-2 items-end">
           <Textarea
             ref={textareaRef}
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Digite sua resposta ou uma dúvida..."
-            className="resize-none min-h-[44px] max-h-28 rounded-xl text-sm py-2.5 leading-relaxed border-muted-foreground/20 focus:border-primary/50"
+            placeholder="Digite sua resposta ou dúvida..."
+            className="resize-none min-h-[44px] max-h-24 rounded-xl text-sm py-2.5 leading-relaxed border-muted-foreground/20 focus:border-primary/50"
             rows={1}
             disabled={streaming}
           />
@@ -686,7 +686,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
             {streaming ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
           </Button>
         </div>
-        <p className="text-[10px] text-muted-foreground mt-1.5 text-center">
+        <p className="text-[10px] text-muted-foreground mt-1 text-center hidden sm:block">
           Digite sua resposta · Enter para enviar
         </p>
       </div>
