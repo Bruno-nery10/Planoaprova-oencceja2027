@@ -10,6 +10,7 @@ import dashboardRouter from "./dashboard";
 import dailyRouter from "./daily";
 import achievementsRouter from "./achievements";
 import adminRouter from "./admin";
+import adminSeedRouter from "./admin-seed";
 import aiRouter from "./ai/index";
 
 const router: IRouter = Router();
@@ -25,6 +26,7 @@ router.use(dashboardRouter);
 router.use(dailyRouter);
 router.use(achievementsRouter);
 router.use(adminRouter);
+router.use(adminSeedRouter);
 router.use(aiRouter);
 
 export default router;
