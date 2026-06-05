@@ -4,56 +4,101 @@ import { db } from "@workspace/db";
 import { essaysTable, essayThemesTable, usersTable, achievementsTable, userAchievementsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { CreateEssayBody } from "@workspace/api-zod";
+import OpenAI from "openai";
 
 const router = Router();
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
-async function correctEssayWithAI(text: string): Promise<{
-  score: number;
-  spelling: number;
-  grammar: number;
-  argumentation: number;
-  errors: string[];
-  positives: string[];
-  improved: string;
-}> {
-  // Rule-based correction system
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  const wordCount = words.length;
-  
-  // Simulate scoring based on text quality indicators
-  const hasIntro = text.length > 200;
-  const hasParagraphs = text.includes("\n\n") || text.split("\n").length > 3;
-  const hasConclusion = wordCount > 100;
-  const avgWordLength = words.reduce((s, w) => s + w.length, 0) / (wordCount || 1);
-  
-  const spellingScore = Math.min(10, 6 + (avgWordLength > 4 ? 2 : 0) + (wordCount > 150 ? 2 : 0));
-  const grammarScore = Math.min(10, 5 + (hasParagraphs ? 2 : 0) + (hasIntro ? 2 : 0) + (wordCount > 200 ? 1 : 0));
-  const argumentScore = Math.min(10, 4 + (hasConclusion ? 2 : 0) + (hasParagraphs ? 2 : 0) + (wordCount > 250 ? 2 : 0));
-  const total = (spellingScore + grammarScore + argumentScore) / 3;
+type Competency = { score: number; title: string; comment: string; suggestion: string };
+type CorrectionResult = {
+  totalScore: number;
+  competencies: { c1: Competency; c2: Competency; c3: Competency; c4: Competency; c5: Competency };
+  overall: string;
+  strengths: string[];
+  improvements: string[];
+};
 
-  const errors: string[] = [];
-  const positives: string[] = [];
+const CORRECTION_SYSTEM_PROMPT = `Você é um corretor especialista em redações do ENCCEJA (Exame Nacional para Certificação de Competências de Jovens e Adultos).
 
-  if (wordCount < 100) errors.push("Redação muito curta — recomendamos no mínimo 150 palavras.");
-  if (!hasParagraphs) errors.push("Organize o texto em parágrafos distintos (introdução, desenvolvimento, conclusão).");
-  if (wordCount > 50 && avgWordLength < 4) errors.push("Use vocabulário mais variado e elaborado.");
+Avalie a redação nas 5 competências oficiais do ENCCEJA, de 0 a 40 pontos cada (total 0-200):
 
-  if (wordCount >= 100) positives.push("Bom volume de texto — continue desenvolvendo suas ideias.");
-  if (hasParagraphs) positives.push("Boa organização em parágrafos.");
-  if (hasConclusion) positives.push("Possui conclusão identificável.");
+C1 — Domínio da modalidade escrita formal da Língua Portuguesa
+C2 — Compreensão da proposta de redação e aplicação de conceitos das várias áreas do conhecimento
+C3 — Capacidade de selecionar, relacionar, organizar e interpretar informações para defender uma tese
+C4 — Demonstração de conhecimento dos mecanismos linguísticos necessários para a construção da argumentação (coesão e coerência)
+C5 — Elaboração de proposta de intervenção para o problema abordado, respeitando os direitos humanos
 
-  const improved = text.trim().length > 0
-    ? `[Versão aprimorada] ${text.trim().charAt(0).toUpperCase()}${text.trim().slice(1)}${text.trim().endsWith(".") ? "" : "."} Desenvolva ainda mais seus argumentos e revise a gramática para melhorar sua pontuação.`
-    : "Escreva sua redação para receber uma versão aprimorada.";
+Escala de pontuação por competência (0, 8, 16, 24, 32 ou 40):
+- 0: Fuga total ao tema ou sem texto legível
+- 8: Muito fraco — presença mínima da competência
+- 16: Regular — apresenta a competência de forma incipiente
+- 24: Bom — demonstra domínio mediano
+- 32: Muito bom — demonstra bom domínio com pequenas falhas
+- 40: Excelente — demonstra pleno domínio
+
+Responda SOMENTE com JSON válido no formato abaixo, sem texto antes ou depois:
+{
+  "totalScore": <soma das 5 competências>,
+  "competencies": {
+    "c1": { "score": <0-40>, "title": "Domínio da Escrita Formal", "comment": "<avaliação específica em 1-2 frases>", "suggestion": "<sugestão concreta de melhoria>" },
+    "c2": { "score": <0-40>, "title": "Compreensão do Tema", "comment": "<avaliação específica em 1-2 frases>", "suggestion": "<sugestão concreta de melhoria>" },
+    "c3": { "score": <0-40>, "title": "Seleção de Argumentos", "comment": "<avaliação específica em 1-2 frases>", "suggestion": "<sugestão concreta de melhoria>" },
+    "c4": { "score": <0-40>, "title": "Coesão e Coerência", "comment": "<avaliação específica em 1-2 frases>", "suggestion": "<sugestão concreta de melhoria>" },
+    "c5": { "score": <0-40>, "title": "Proposta de Intervenção", "comment": "<avaliação específica em 1-2 frases>", "suggestion": "<sugestão concreta de melhoria>" }
+  },
+  "overall": "<devolutiva geral motivadora em 2-3 frases, reconhecendo pontos fortes e encorajando o aluno adulto>",
+  "strengths": ["<ponto forte 1>", "<ponto forte 2>", "<ponto forte 3>"],
+  "improvements": ["<ponto a melhorar 1>", "<ponto a melhorar 2>", "<ponto a melhorar 3>"]
+}`;
+
+async function correctEssayWithOpenAI(text: string, theme: string): Promise<CorrectionResult> {
+  const userPrompt = `Tema da redação: "${theme}"\n\nTexto da redação:\n${text}`;
+
+  const completion = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    messages: [
+      { role: "system", content: CORRECTION_SYSTEM_PROMPT },
+      { role: "user", content: userPrompt },
+    ],
+    temperature: 0.3,
+    max_tokens: 1200,
+    response_format: { type: "json_object" },
+  });
+
+  const raw = completion.choices[0]?.message?.content ?? "{}";
+  const parsed = JSON.parse(raw) as CorrectionResult;
+
+  const c = parsed.competencies;
+  const computedTotal = (c.c1.score + c.c2.score + c.c3.score + c.c4.score + c.c5.score);
+  parsed.totalScore = computedTotal;
+
+  return parsed;
+}
+
+function fallbackCorrection(text: string): CorrectionResult {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  const hasParagraphs = text.split("\n\n").length > 2 || text.split("\n").length > 3;
+  const baseScore = words > 200 ? 24 : words > 100 ? 16 : 8;
+
+  const makeComp = (title: string, comment: string, suggestion: string): Competency => ({
+    score: baseScore,
+    title,
+    comment,
+    suggestion,
+  });
 
   return {
-    score: parseFloat(total.toFixed(1)),
-    spelling: spellingScore,
-    grammar: grammarScore,
-    argumentation: argumentScore,
-    errors: errors.length > 0 ? errors : ["Nenhum erro crítico identificado. Revise a pontuação e acentuação."],
-    positives: positives.length > 0 ? positives : ["Texto elaborado. Continue praticando!"],
-    improved,
+    totalScore: baseScore * 5,
+    competencies: {
+      c1: makeComp("Domínio da Escrita Formal", "Texto apresenta estrutura básica da escrita formal.", "Revise ortografia e pontuação, evite gírias e contrações."),
+      c2: makeComp("Compreensão do Tema", "O texto aborda o tema proposto.", "Desenvolva mais diretamente o tema, evitando desvios."),
+      c3: makeComp("Seleção de Argumentos", hasParagraphs ? "Apresenta argumentação com alguma organização." : "Argumentação pouco desenvolvida.", "Use dados, exemplos e fatos para sustentar sua tese."),
+      c4: makeComp("Coesão e Coerência", "O texto possui coesão básica.", "Use mais conectivos (portanto, entretanto, além disso) para ligar as ideias."),
+      c5: makeComp("Proposta de Intervenção", "Proposta de intervenção identificada.", "Detalhe quem faz o quê, como e com qual finalidade na sua proposta."),
+    },
+    overall: "Sua redação apresenta os elementos básicos esperados. Continue praticando para aprimorar sua escrita e aumentar sua nota no ENCCEJA!",
+    strengths: ["Aborda o tema proposto", words > 100 ? "Texto com boa extensão" : "Iniciou o desenvolvimento do texto", "Possui estrutura inicial identificável"],
+    improvements: ["Desenvolver mais os argumentos com exemplos concretos", "Enriquecer a proposta de intervenção com mais detalhes", "Revisar ortografia e pontuação"],
   };
 }
 
@@ -104,7 +149,6 @@ router.post("/essays", requireAuth(), async (req, res) => {
     status: "pending",
   }).returning();
 
-  // Check first essay achievement
   const [ach] = await db.select().from(achievementsTable).where(eq(achievementsTable.condition, "first_essay")).limit(1);
   if (ach) {
     const exists = await db.select().from(userAchievementsTable)
@@ -167,15 +211,28 @@ router.post("/essays/:id/correct", requireAuth(), async (req, res) => {
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
 
-  const [essay] = await db.select().from(essaysTable)
-    .where(and(eq(essaysTable.id, id), eq(essaysTable.userId, user.id))).limit(1);
-  if (!essay) return res.status(404).json({ error: "Essay not found" });
+  const [result] = await db.select({
+    essay: essaysTable,
+    theme: essayThemesTable,
+  }).from(essaysTable)
+    .leftJoin(essayThemesTable, eq(essaysTable.themeId, essayThemesTable.id))
+    .where(and(eq(essaysTable.id, id), eq(essaysTable.userId, user.id)));
 
-  const correction = await correctEssayWithAI(essay.text);
+  if (!result) return res.status(404).json({ error: "Essay not found" });
+
+  const { essay, theme } = result;
+
+  let correction: CorrectionResult;
+  try {
+    correction = await correctEssayWithOpenAI(essay.text, theme?.title ?? "Tema livre");
+  } catch (err) {
+    req.log.error(err, "OpenAI essay correction failed, using fallback");
+    correction = fallbackCorrection(essay.text);
+  }
 
   await db.update(essaysTable).set({
     status: "corrected",
-    score: correction.score,
+    score: correction.totalScore,
     correctionData: correction,
   }).where(eq(essaysTable.id, id));
 

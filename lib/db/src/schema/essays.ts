@@ -23,13 +23,17 @@ export const essaysTable = pgTable("essays", {
   status: text("status").notNull().default("pending"), // pending | corrected
   score: real("score"),
   correctionData: jsonb("correction_data").$type<{
-    score: number;
-    spelling: number;
-    grammar: number;
-    argumentation: number;
-    errors: string[];
-    positives: string[];
-    improved: string;
+    totalScore: number;
+    competencies: {
+      c1: { score: number; title: string; comment: string; suggestion: string };
+      c2: { score: number; title: string; comment: string; suggestion: string };
+      c3: { score: number; title: string; comment: string; suggestion: string };
+      c4: { score: number; title: string; comment: string; suggestion: string };
+      c5: { score: number; title: string; comment: string; suggestion: string };
+    };
+    overall: string;
+    strengths: string[];
+    improvements: string[];
   }>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

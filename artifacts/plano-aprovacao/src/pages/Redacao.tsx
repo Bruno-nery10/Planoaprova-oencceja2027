@@ -29,7 +29,7 @@ function EssayCard({ essay }: { essay: any }) {
             <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
               <span>{essay.wordCount} palavras</span>
               {essay.status === "corrected" && essay.score !== null && (
-                <Badge variant="default" className="text-[10px]">Nota {essay.score}/10</Badge>
+                <Badge variant="default" className="text-[10px]">Nota {essay.score}/200</Badge>
               )}
               <Badge variant={essay.status === "corrected" ? "default" : "secondary"} className="text-[10px]">
                 {essay.status === "corrected" ? "Corrigida" : "Pendente"}
