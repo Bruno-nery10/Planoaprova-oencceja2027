@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth, getAuth } from "@clerk/express";
+import { timingSafeEqual } from "crypto";
 import { db } from "@workspace/db";
 import {
   usersTable,
@@ -17,15 +18,59 @@ import { AdminCreateQuestionBody, AdminCreateEssayThemeBody, ListStudentsQueryPa
 
 const router = Router();
 
-async function requireAdmin(req: any, res: any): Promise<typeof usersTable.$inferSelect | null> {
-  const clerkId = getAuth(req).userId!;
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
+function checkAdminKey(req: any): boolean {
+  const adminKey = process.env.ADMIN_KEY;
+  if (!adminKey) return false;
+  const authHeader = req.headers["authorization"] as string | undefined;
+  if (!authHeader?.startsWith("Bearer ")) return false;
+  const provided = authHeader.slice(7);
+  if (provided.length !== adminKey.length) return false;
+  try {
+    return timingSafeEqual(Buffer.from(provided), Buffer.from(adminKey));
+  } catch {
+    return false;
+  }
+}
+
+async function requireAdmin(req: any, res: any): Promise<boolean> {
+  if (checkAdminKey(req)) return true;
+
+  const { userId } = getAuth(req);
+  if (!userId) {
+    res.status(401).json({ error: "Unauthorized" });
+    return false;
+  }
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, userId)).limit(1);
   if (!user || !user.isAdmin) {
     res.status(403).json({ error: "Admin access required" });
-    return null;
+    return false;
   }
-  return user;
+  return true;
 }
+
+// POST /api/admin/session — validate admin key (no Clerk auth required)
+router.post("/admin/session", async (req, res) => {
+  const adminKey = process.env.ADMIN_KEY;
+  if (!adminKey) {
+    return res.status(503).json({ error: "Admin key not configured" });
+  }
+  const { key } = req.body as { key?: string };
+  if (!key) {
+    return res.status(400).json({ error: "Missing key" });
+  }
+  let valid = false;
+  if (key.length === adminKey.length) {
+    try {
+      valid = timingSafeEqual(Buffer.from(key), Buffer.from(adminKey));
+    } catch {
+      valid = false;
+    }
+  }
+  if (!valid) {
+    return res.status(401).json({ error: "Senha inválida" });
+  }
+  return res.json({ success: true });
+});
 
 function computeStreak(answers: Array<{ createdAt: Date }>): number {
   if (answers.length === 0) return 0;
@@ -51,7 +96,7 @@ function computeStreak(answers: Array<{ createdAt: Date }>): number {
 }
 
 // GET /api/admin/stats
-router.get("/admin/stats", requireAuth(), async (req, res) => {
+router.get("/admin/stats", async (req, res) => {
   if (!await requireAdmin(req, res)) return;
 
   const [{ value: totalQuestions }] = await db.select({ value: count() }).from(questionsTable);
@@ -155,13 +200,13 @@ async function handleListUsers(req: any, res: any) {
 }
 
 // GET /api/admin/users — primary endpoint
-router.get("/admin/users", requireAuth(), async (req, res) => {
+router.get("/admin/users", async (req, res) => {
   if (!await requireAdmin(req, res)) return;
   return handleListUsers(req, res);
 });
 
 // GET /api/admin/students — kept for backward compatibility
-router.get("/admin/students", requireAuth(), async (req, res) => {
+router.get("/admin/students", async (req, res) => {
   if (!await requireAdmin(req, res)) return;
 
   const parsed = ListStudentsQueryParams.safeParse(req.query);
@@ -227,7 +272,7 @@ router.get("/admin/students", requireAuth(), async (req, res) => {
 });
 
 // GET /api/admin/users/:id/stats
-router.get("/admin/users/:id/stats", requireAuth(), async (req, res) => {
+router.get("/admin/users/:id/stats", async (req, res) => {
   if (!await requireAdmin(req, res)) return;
 
   const userId = parseInt(req.params["id"] as string);
@@ -346,7 +391,7 @@ router.get("/admin/users/:id/stats", requireAuth(), async (req, res) => {
 });
 
 // POST /api/admin/questions
-router.post("/admin/questions", requireAuth(), async (req, res) => {
+router.post("/admin/questions", async (req, res) => {
   if (!await requireAdmin(req, res)) return;
 
   const parsed = AdminCreateQuestionBody.safeParse(req.body);
@@ -372,7 +417,7 @@ router.post("/admin/questions", requireAuth(), async (req, res) => {
 });
 
 // POST /api/admin/essay-themes
-router.post("/admin/essay-themes", requireAuth(), async (req, res) => {
+router.post("/admin/essay-themes", async (req, res) => {
   if (!await requireAdmin(req, res)) return;
 
   const parsed = AdminCreateEssayThemeBody.safeParse(req.body);

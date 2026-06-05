@@ -7,7 +7,7 @@ import { Switch, Route, Redirect, useLocation, Router as WouterRouter } from 'wo
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
+import { useGetMe, getGetMeQueryKey, setAuthTokenGetter } from "@workspace/api-client-react";
 
 import Home from "./pages/Home";
 import NotFound from "./pages/not-found";
@@ -25,11 +25,18 @@ import Progresso from "./pages/Progresso";
 import Conquistas from "./pages/Conquistas";
 import Desafio from "./pages/Desafio";
 import Admin from "./pages/Admin";
+import AdminLogin from "./pages/AdminLogin";
 import Onboarding from "./pages/Onboarding";
 import MapaAprovacao from "./pages/MapaAprovacao";
 import Ranking from "./pages/Ranking";
 
 const queryClient = new QueryClient();
+
+// Restore admin key session from localStorage on app load
+const storedAdminKey = localStorage.getItem("admin_key");
+if (storedAdminKey) {
+  setAuthTokenGetter(() => storedAdminKey);
+}
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -164,6 +171,35 @@ function ProtectedRoute({ component: Component, adminOnly = false }: { component
   );
 }
 
+function AdminRoute() {
+  const hasAdminKey = !!localStorage.getItem("admin_key");
+  const { isSignedIn, isLoaded: clerkLoaded } = useUser();
+  const { data: me, isLoading: meLoading } = useGetMe({
+    query: { queryKey: getGetMeQueryKey(), enabled: !!isSignedIn, retry: 1 },
+  });
+
+  if (hasAdminKey) {
+    return (
+      <DashboardLayout>
+        <Admin />
+      </DashboardLayout>
+    );
+  }
+
+  if (!clerkLoaded || (isSignedIn && meLoading)) {
+    return <div className="flex h-[100dvh] items-center justify-center"><div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin" /></div>;
+  }
+
+  if (!isSignedIn) return <Redirect to="/admin-login" />;
+  if (me && !me.isAdmin) return <Redirect to="/dashboard" />;
+
+  return (
+    <DashboardLayout>
+      <Admin />
+    </DashboardLayout>
+  );
+}
+
 function ClerkQueryClientCacheInvalidator() {
   const { addListener } = useClerk();
   const queryClient = useQueryClient();
@@ -267,8 +303,10 @@ function ClerkProviderWithRoutes() {
             <ProtectedRoute component={Desafio} />
           </Route>
           
+          <Route path="/admin-login" component={AdminLogin} />
+
           <Route path="/admin">
-            <ProtectedRoute component={Admin} adminOnly={true} />
+            <AdminRoute />
           </Route>
 
           <Route component={NotFound} />
