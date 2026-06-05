@@ -6,6 +6,9 @@ settings:
 
 catalogs:
   default:
+    '@clerk/express':
+      specifier: ^2.1.22
+      version: 2.1.22
     '@replit/vite-plugin-cartographer':
       specifier: ^0.5.1
       version: 0.5.5
@@ -676,6 +679,9 @@ importers:
 
   scripts:
     dependencies:
+      '@clerk/express':
+        specifier: 'catalog:'
+        version: 2.1.22(express@5.2.1)
       '@workspace/db':
         specifier: workspace:*
         version: link:../lib/db

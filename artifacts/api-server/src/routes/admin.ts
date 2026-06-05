@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireAuth, getAuth } from "@clerk/express";
+import { requireAuth, getAuth, clerkClient } from "@clerk/express";
 import { timingSafeEqual } from "crypto";
 import { db } from "@workspace/db";
 import {
@@ -70,6 +70,41 @@ router.post("/admin/session", async (req, res) => {
     return res.status(401).json({ error: "Senha inválida" });
   }
   return res.json({ success: true });
+});
+
+// POST /api/admin/fix-names — batch-update users whose name is "Aluno" from Clerk
+router.post("/admin/fix-names", async (req, res) => {
+  if (!(await requireAdmin(req, res))) return;
+
+  const usersToFix = await db
+    .select({ id: usersTable.id, clerkId: usersTable.clerkId, email: usersTable.email })
+    .from(usersTable)
+    .where(eq(usersTable.name, "Aluno"));
+
+  let updated = 0;
+  let skipped = 0;
+  const errors: string[] = [];
+
+  for (const user of usersToFix) {
+    try {
+      const clerkUser = await clerkClient.users.getUser(user.clerkId);
+      const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ").trim();
+      if (!name) { skipped++; continue; }
+
+      const primaryEmailObj = clerkUser.emailAddresses.find(
+        (e) => e.id === clerkUser.primaryEmailAddressId
+      );
+      const email = primaryEmailObj?.emailAddress || clerkUser.emailAddresses[0]?.emailAddress || user.email;
+      const avatarUrl = clerkUser.imageUrl || null;
+
+      await db.update(usersTable).set({ name, email, avatarUrl }).where(eq(usersTable.id, user.id));
+      updated++;
+    } catch (err: any) {
+      errors.push(user.clerkId);
+    }
+  }
+
+  return res.json({ total: usersToFix.length, updated, skipped, errors });
 });
 
 function computeStreak(answers: Array<{ createdAt: Date }>): number {

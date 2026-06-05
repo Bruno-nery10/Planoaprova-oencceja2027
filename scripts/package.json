@@ -8,6 +8,7 @@
     "seed": "tsx ./src/seed.ts",
     "add-questions": "tsx ./src/add-questions.ts",
     "seed-content": "tsx ./src/seed-content.ts",
+    "fix-names": "tsx ./src/fix-names.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
@@ -15,6 +16,7 @@
     "tsx": "catalog:"
   },
   "dependencies": {
+    "@clerk/express": "catalog:",
     "@workspace/db": "workspace:*",
     "drizzle-orm": "catalog:"
   }

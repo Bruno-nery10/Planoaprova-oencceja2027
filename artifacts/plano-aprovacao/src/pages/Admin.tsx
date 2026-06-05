@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   Users, BookOpen, Target, PenTool, Plus, Search, X,
-  TrendingUp, Activity, ChevronRight, Award, Flame, Clock, FileText,
+  TrendingUp, Activity, ChevronRight, Award, Flame, Clock, FileText, RefreshCw,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -221,6 +221,26 @@ export default function Admin() {
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
   const [qOpen, setQOpen] = useState(false);
   const [tOpen, setTOpen] = useState(false);
+  const [fixNamesLoading, setFixNamesLoading] = useState(false);
+  const [fixNamesResult, setFixNamesResult] = useState<{ updated: number; skipped: number; total: number } | null>(null);
+
+  async function handleFixNames() {
+    setFixNamesLoading(true);
+    setFixNamesResult(null);
+    try {
+      const key = localStorage.getItem("admin_key") || "";
+      const res = await fetch("/api/admin/fix-names", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${key}` },
+      });
+      const data = await res.json();
+      setFixNamesResult(data);
+    } catch {
+      setFixNamesResult(null);
+    } finally {
+      setFixNamesLoading(false);
+    }
+  }
 
   const [qForm, setQForm] = useState({
     roomId: 1,
@@ -266,12 +286,30 @@ export default function Admin() {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
+      <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Painel Administrativo</h1>
           <p className="text-muted-foreground mt-1">Gerencie a plataforma Plano Aprovação.</p>
         </div>
-        <Badge variant="secondary">Admin</Badge>
+        <div className="flex flex-col items-end gap-2 shrink-0">
+          <Badge variant="secondary">Admin</Badge>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleFixNames}
+            disabled={fixNamesLoading}
+            className="text-xs"
+          >
+            <RefreshCw className={`w-3 h-3 mr-1.5 ${fixNamesLoading ? "animate-spin" : ""}`} />
+            {fixNamesLoading ? "Corrigindo..." : "Corrigir Nomes"}
+          </Button>
+          {fixNamesResult && (
+            <p className="text-xs text-muted-foreground">
+              ✅ {fixNamesResult.updated} nome{fixNamesResult.updated !== 1 ? "s" : ""} atualizado{fixNamesResult.updated !== 1 ? "s" : ""}
+              {fixNamesResult.skipped > 0 ? ` · ${fixNamesResult.skipped} sem nome` : ""}
+            </p>
+          )}
+        </div>
       </div>
 
       {statsLoading ? (
