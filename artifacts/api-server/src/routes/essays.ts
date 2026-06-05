@@ -7,7 +7,6 @@ import { CreateEssayBody } from "@workspace/api-zod";
 import OpenAI from "openai";
 
 const router = Router();
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 type Competency = { score: number; title: string; comment: string; suggestion: string };
 type CorrectionResult = {
@@ -17,6 +16,53 @@ type CorrectionResult = {
   strengths: string[];
   improvements: string[];
 };
+
+const VALID_SCORES = [0, 8, 16, 24, 32, 40] as const;
+
+function clampToValidScore(raw: unknown): number {
+  const n = typeof raw === "number" ? raw : parseInt(String(raw), 10);
+  if (isNaN(n)) return 0;
+  return VALID_SCORES.reduce((prev, curr) => Math.abs(curr - n) < Math.abs(prev - n) ? curr : prev);
+}
+
+function validateCorrection(parsed: unknown): CorrectionResult {
+  const p = parsed as Record<string, unknown>;
+  const comps = (p["competencies"] ?? {}) as Record<string, unknown>;
+
+  const TITLES: Record<string, string> = {
+    c1: "Domínio da Escrita Formal",
+    c2: "Compreensão do Tema",
+    c3: "Seleção de Argumentos",
+    c4: "Coesão e Coerência",
+    c5: "Proposta de Intervenção",
+  };
+
+  const competencies = {} as CorrectionResult["competencies"];
+  for (const key of ["c1", "c2", "c3", "c4", "c5"] as const) {
+    const raw = (comps[key] ?? {}) as Record<string, unknown>;
+    competencies[key] = {
+      score: clampToValidScore(raw["score"]),
+      title: typeof raw["title"] === "string" ? raw["title"] : TITLES[key],
+      comment: typeof raw["comment"] === "string" ? raw["comment"] : "",
+      suggestion: typeof raw["suggestion"] === "string" ? raw["suggestion"] : "",
+    };
+  }
+
+  const totalScore =
+    competencies.c1.score +
+    competencies.c2.score +
+    competencies.c3.score +
+    competencies.c4.score +
+    competencies.c5.score;
+
+  return {
+    totalScore,
+    competencies,
+    overall: typeof p["overall"] === "string" ? p["overall"] : "",
+    strengths: Array.isArray(p["strengths"]) ? (p["strengths"] as string[]).filter(s => typeof s === "string") : [],
+    improvements: Array.isArray(p["improvements"]) ? (p["improvements"] as string[]).filter(s => typeof s === "string") : [],
+  };
+}
 
 const CORRECTION_SYSTEM_PROMPT = `Você é um corretor especialista em redações do ENCCEJA (Exame Nacional para Certificação de Competências de Jovens e Adultos).
 
@@ -52,6 +98,10 @@ Responda SOMENTE com JSON válido no formato abaixo, sem texto antes ou depois:
 }`;
 
 async function correctEssayWithOpenAI(text: string, theme: string): Promise<CorrectionResult> {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) throw new Error("OPENAI_API_KEY not configured");
+
+  const openai = new OpenAI({ apiKey });
   const userPrompt = `Tema da redação: "${theme}"\n\nTexto da redação:\n${text}`;
 
   const completion = await openai.chat.completions.create({
@@ -66,13 +116,7 @@ async function correctEssayWithOpenAI(text: string, theme: string): Promise<Corr
   });
 
   const raw = completion.choices[0]?.message?.content ?? "{}";
-  const parsed = JSON.parse(raw) as CorrectionResult;
-
-  const c = parsed.competencies;
-  const computedTotal = (c.c1.score + c.c2.score + c.c3.score + c.c4.score + c.c5.score);
-  parsed.totalScore = computedTotal;
-
-  return parsed;
+  return validateCorrection(JSON.parse(raw));
 }
 
 function fallbackCorrection(text: string): CorrectionResult {
