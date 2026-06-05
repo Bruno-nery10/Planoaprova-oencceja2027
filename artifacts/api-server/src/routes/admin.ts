@@ -97,7 +97,70 @@ router.get("/admin/stats", requireAuth(), async (req, res) => {
   });
 });
 
-// GET /api/admin/students
+async function handleListUsers(req: any, res: any) {
+  const parsed = ListStudentsQueryParams.safeParse(req.query);
+  const level = parsed.success ? parsed.data.level : undefined;
+  const search = (req.query["search"] as string | undefined)?.toLowerCase();
+  const limit = parsed.success ? (parsed.data.limit ?? 50) : 50;
+  const offset = parsed.success ? (parsed.data.offset ?? 0) : 0;
+
+  let students = await db.select().from(usersTable).where(eq(usersTable.isAdmin, false));
+
+  if (level) students = students.filter(u => u.level === level);
+  if (search) {
+    students = students.filter(u =>
+      u.name.toLowerCase().includes(search) || u.email.toLowerCase().includes(search)
+    );
+  }
+
+  const total = students.length;
+  const page = students.slice(offset, offset + limit);
+
+  const allAnswers = await db.select({
+    userId: userAnswersTable.userId,
+    correct: userAnswersTable.correct,
+    createdAt: userAnswersTable.createdAt,
+  }).from(userAnswersTable);
+  const completedSims = await db.select({ userId: simulationsTable.userId })
+    .from(simulationsTable).where(eq(simulationsTable.status, "completed"));
+
+  const result = page.map(u => {
+    const userAnswers = allAnswers.filter(a => a.userId === u.id);
+    const correctAnswers = userAnswers.filter(a => a.correct).length;
+    const correctRate = userAnswers.length > 0
+      ? parseFloat(((correctAnswers / userAnswers.length) * 100).toFixed(1))
+      : 0;
+    const simulationsCompleted = completedSims.filter(s => s.userId === u.id).length;
+    const timestamps = userAnswers.map(a => new Date(a.createdAt).getTime());
+    const lastAccessAt = timestamps.length > 0
+      ? new Date(Math.max(...timestamps)).toISOString()
+      : null;
+
+    return {
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      avatarUrl: u.avatarUrl,
+      level: u.level,
+      questionsAnswered: userAnswers.length,
+      correctRate,
+      simulationsCompleted,
+      totalPoints: u.points,
+      createdAt: u.createdAt.toISOString(),
+      lastAccessAt,
+    };
+  });
+
+  return res.json({ students: result, total });
+}
+
+// GET /api/admin/users — primary endpoint
+router.get("/admin/users", requireAuth(), async (req, res) => {
+  if (!await requireAdmin(req, res)) return;
+  return handleListUsers(req, res);
+});
+
+// GET /api/admin/students — kept for backward compatibility
 router.get("/admin/students", requireAuth(), async (req, res) => {
   if (!await requireAdmin(req, res)) return;
 

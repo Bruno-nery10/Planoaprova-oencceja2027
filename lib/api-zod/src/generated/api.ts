@@ -550,7 +550,35 @@ export const GetAdminStatsResponse = zod.object({
 
 
 /**
- * @summary List all students
+ * @summary List all students (admin) with search and pagination
+ */
+export const ListAdminUsersQueryParams = zod.object({
+  "level": zod.enum(['EF', 'EM']).optional(),
+  "search": zod.coerce.string().optional(),
+  "limit": zod.coerce.number().optional(),
+  "offset": zod.coerce.number().optional()
+})
+
+export const ListAdminUsersResponse = zod.object({
+  "students": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "avatarUrl": zod.string().nullish(),
+  "level": zod.string().nullish(),
+  "questionsAnswered": zod.number(),
+  "correctRate": zod.number(),
+  "simulationsCompleted": zod.number(),
+  "totalPoints": zod.number(),
+  "createdAt": zod.string(),
+  "lastAccessAt": zod.string().nullish()
+})),
+  "total": zod.number()
+})
+
+
+/**
+ * @summary List all students (deprecated — use /admin/users)
  */
 export const ListStudentsQueryParams = zod.object({
   "level": zod.enum(['EF', 'EM']).optional(),

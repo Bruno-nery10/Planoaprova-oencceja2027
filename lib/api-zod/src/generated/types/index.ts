@@ -32,6 +32,8 @@ export * from './getMissionHistoryParams';
 export * from './healthStatus';
 export * from './levelSelection';
 export * from './levelSelectionLevel';
+export * from './listAdminUsersLevel';
+export * from './listAdminUsersParams';
 export * from './listRoomsLevel';
 export * from './listRoomsParams';
 export * from './listStudentsLevel';

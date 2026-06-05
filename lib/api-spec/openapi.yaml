@@ -560,11 +560,42 @@ paths:
               schema:
                 $ref: "#/components/schemas/AdminStats"
 
+  /admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [admin]
+      summary: List all students (admin) with search and pagination
+      parameters:
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum: [EF, EM]
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Students page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentsPage"
+
   /admin/students:
     get:
       operationId: listStudents
       tags: [admin]
-      summary: List all students
+      summary: List all students (deprecated — use /admin/users)
       parameters:
         - name: level
           in: query

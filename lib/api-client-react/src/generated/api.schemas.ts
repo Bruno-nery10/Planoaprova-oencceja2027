@@ -493,6 +493,21 @@ export const ListRoomsLevel = {
   EM: 'EM',
 } as const;
 
+export type ListAdminUsersParams = {
+level?: ListAdminUsersLevel;
+search?: string;
+limit?: number;
+offset?: number;
+};
+
+export type ListAdminUsersLevel = typeof ListAdminUsersLevel[keyof typeof ListAdminUsersLevel];
+
+
+export const ListAdminUsersLevel = {
+  EF: 'EF',
+  EM: 'EM',
+} as const;
+
 export type ListStudentsParams = {
 level?: ListStudentsLevel;
 search?: string;

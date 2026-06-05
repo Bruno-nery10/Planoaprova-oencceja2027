@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   useGetAdminStats,
-  useListStudents,
+  useListAdminUsers,
   useAdminCreateQuestion,
   useAdminCreateEssayTheme,
   useGetAdminUserStats,
@@ -213,7 +213,7 @@ export default function Admin() {
   const { data: stats, isLoading: statsLoading } = useGetAdminStats();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const { data: studentsData, isLoading: studentsLoading } = useListStudents({ search: debouncedSearch || undefined });
+  const { data: studentsData, isLoading: studentsLoading } = useListAdminUsers({ search: debouncedSearch || undefined });
   const { data: _rooms } = useListRooms({ level: "EF" });
   const createQuestion = useAdminCreateQuestion();
   const createTheme = useAdminCreateEssayTheme();
