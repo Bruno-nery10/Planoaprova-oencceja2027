@@ -38,8 +38,8 @@ export default function Onboarding() {
     updateMe.mutate(
       { data: { name: trimmed } },
       {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+        onSuccess: (updatedUser) => {
+          queryClient.setQueryData(getGetMeQueryKey(), updatedUser);
           setStep("level");
         },
       }
@@ -51,8 +51,8 @@ export default function Onboarding() {
     setLevel.mutate(
       { data: { level: selected } },
       {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+        onSuccess: (updatedUser) => {
+          queryClient.setQueryData(getGetMeQueryKey(), updatedUser);
           setLocation("/dashboard");
         },
       }
