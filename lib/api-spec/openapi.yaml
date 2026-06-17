@@ -21,6 +21,8 @@ tags:
   - name: ranking
   - name: openai
     description: Professor IA — chat com IA especializada no ENCCEJA
+  - name: webhooks
+    description: Webhooks externos (pagamento Wiapy)
 
 paths:
   /ai/rooms/{roomId}/conversation:
@@ -77,6 +79,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /webhooks/wiapy:
+    post:
+      operationId: wiapyWebhook
+      tags: [webhooks]
+      summary: Receives Wiapy payment confirmation and upgrades user to premium
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WiapyWebhookPayload"
+      responses:
+        "200":
+          description: Webhook processed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received:
+                    type: boolean
 
   /users/me:
     get:
@@ -729,9 +753,19 @@ components:
         status:
           type: string
 
+    WiapyWebhookPayload:
+      type: object
+      properties:
+        status:
+          type: string
+        email:
+          type: string
+        secret:
+          type: string
+
     UserProfile:
       type: object
-      required: [id, clerkId, name, email, points, isAdmin, createdAt]
+      required: [id, clerkId, name, email, points, isAdmin, createdAt, planType, freeQuestionsUsed, freeSimulationsUsed, freeAiUsed]
       properties:
         id:
           type: integer
@@ -751,6 +785,15 @@ components:
           type: boolean
         createdAt:
           type: string
+        planType:
+          type: string
+          enum: [legacy, free, premium]
+        freeQuestionsUsed:
+          type: integer
+        freeSimulationsUsed:
+          type: integer
+        freeAiUsed:
+          type: integer
 
     UserProfileUpdate:
       type: object

@@ -5,6 +5,7 @@
  * Plano Aprovação API
  * OpenAPI spec version: 0.1.0
  */
+import type { UserProfilePlanType } from './userProfilePlanType';
 
 export interface UserProfile {
   id: number;
@@ -18,4 +19,8 @@ export interface UserProfile {
   points: number;
   isAdmin: boolean;
   createdAt: string;
+  planType: UserProfilePlanType;
+  freeQuestionsUsed: number;
+  freeSimulationsUsed: number;
+  freeAiUsed: number;
 }

@@ -11,6 +11,10 @@ export const usersTable = pgTable("users", {
   level: text("level"), // EF | EM | null
   points: integer("points").notNull().default(0),
   isAdmin: boolean("is_admin").notNull().default(false),
+  planType: text("plan_type").notNull().default("free"), // legacy | free | premium
+  freeQuestionsUsed: integer("free_questions_used").notNull().default(0),
+  freeSimulationsUsed: integer("free_simulations_used").notNull().default(0),
+  freeAiUsed: integer("free_ai_used").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

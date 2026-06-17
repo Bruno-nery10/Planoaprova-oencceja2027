@@ -12,6 +12,7 @@ import achievementsRouter from "./achievements";
 import adminRouter from "./admin";
 import aiRouter from "./ai/index";
 import rankingRouter from "./ranking";
+import webhooksRouter from "./webhooks";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(achievementsRouter);
 router.use(adminRouter);
 router.use(aiRouter);
 router.use(rankingRouter);
+router.use(webhooksRouter);
 
 export default router;

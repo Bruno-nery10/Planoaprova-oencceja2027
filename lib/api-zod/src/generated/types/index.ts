@@ -66,5 +66,8 @@ export * from './studyContent';
 export * from './studyPlan';
 export * from './studyPlanPriority';
 export * from './userProfile';
+export * from './userProfilePlanType';
 export * from './userProfileUpdate';
 export * from './weeklyActivity';
+export * from './wiapyWebhook200';
+export * from './wiapyWebhookPayload';

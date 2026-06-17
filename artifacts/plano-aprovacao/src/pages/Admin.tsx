@@ -44,6 +44,27 @@ function formatDate(iso: string | null | undefined) {
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+const PLAN_LABELS: Record<string, string> = {
+  legacy: "Legado",
+  free: "Grátis",
+  premium: "Premium",
+};
+
+function PlanBadge({ plan }: { plan: string | null | undefined }) {
+  const p = plan ?? "free";
+  const cls =
+    p === "premium"
+      ? "bg-amber-100 text-amber-700 border-amber-200"
+      : p === "legacy"
+      ? "bg-blue-100 text-blue-700 border-blue-200"
+      : "bg-secondary text-muted-foreground border-border";
+  return (
+    <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium ${cls}`}>
+      {PLAN_LABELS[p] ?? p}
+    </span>
+  );
+}
+
 function formatDateTime(iso: string | null | undefined) {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -219,6 +240,7 @@ export default function Admin() {
   const createTheme = useAdminCreateEssayTheme();
 
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
+  const [planFilter, setPlanFilter] = useState<"all" | "legacy" | "free" | "premium">("all");
   const [qOpen, setQOpen] = useState(false);
   const [tOpen, setTOpen] = useState(false);
   const [fixNamesLoading, setFixNamesLoading] = useState(false);
@@ -282,7 +304,16 @@ export default function Admin() {
     );
   }
 
-  const students = (studentsData as any)?.students ?? [];
+  const allStudents = (studentsData as any)?.students ?? [];
+  const students = planFilter === "all"
+    ? allStudents
+    : allStudents.filter((s: any) => (s.planType ?? "free") === planFilter);
+  const planCounts = {
+    all: allStudents.length,
+    legacy: allStudents.filter((s: any) => (s.planType ?? "free") === "legacy").length,
+    free: allStudents.filter((s: any) => (s.planType ?? "free") === "free").length,
+    premium: allStudents.filter((s: any) => (s.planType ?? "free") === "premium").length,
+  };
 
   return (
     <div className="space-y-8">
@@ -383,6 +414,27 @@ export default function Admin() {
             )}
           </div>
 
+          <div className="flex flex-wrap gap-2">
+            {([
+              { key: "all", label: "Todos" },
+              { key: "legacy", label: "Legado" },
+              { key: "free", label: "Grátis" },
+              { key: "premium", label: "Premium" },
+            ] as const).map(f => (
+              <button
+                key={f.key}
+                onClick={() => setPlanFilter(f.key)}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                  planFilter === f.key
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-secondary text-muted-foreground hover:bg-secondary/70"
+                }`}
+              >
+                {f.label} <span className="opacity-70">({planCounts[f.key]})</span>
+              </button>
+            ))}
+          </div>
+
           <Card className="border-0 shadow-sm">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center justify-between">
@@ -407,6 +459,7 @@ export default function Admin() {
                       <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Nome</th>
                       <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap hidden lg:table-cell">E-mail</th>
                       <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Nível</th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Plano</th>
                       <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap hidden md:table-cell">Questões</th>
                       <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap hidden md:table-cell">Acerto</th>
                       <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Pontos</th>
@@ -432,6 +485,9 @@ export default function Admin() {
                             {student.level || "—"}
                           </Badge>
                         </td>
+                        <td className="px-4 py-3">
+                          <PlanBadge plan={student.planType} />
+                        </td>
                         <td className="px-4 py-3 font-mono hidden md:table-cell">{student.questionsAnswered}</td>
                         <td className="px-4 py-3 hidden md:table-cell">
                           <span className={`font-medium ${
@@ -456,8 +512,12 @@ export default function Admin() {
                       </tr>
                     )) : (
                       <tr>
-                        <td colSpan={8} className="p-8 text-center text-muted-foreground">
-                          {debouncedSearch ? `Nenhum aluno encontrado para "${debouncedSearch}".` : "Nenhum aluno cadastrado."}
+                        <td colSpan={9} className="p-8 text-center text-muted-foreground">
+                          {debouncedSearch
+                            ? `Nenhum aluno encontrado para "${debouncedSearch}".`
+                            : planFilter !== "all"
+                            ? "Nenhum aluno neste plano."
+                            : "Nenhum aluno cadastrado."}
                         </td>
                       </tr>
                     )}

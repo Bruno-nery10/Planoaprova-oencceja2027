@@ -2,9 +2,10 @@ import { Router } from "express";
 import { requireAuth, getAuth } from "@clerk/express";
 import { db } from "@workspace/db";
 import { questionsTable, userAnswersTable, usersTable, achievementsTable, userAchievementsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { AnswerQuestionBody } from "@workspace/api-zod";
 import { computeUserStreaks, unlockStreakAchievements } from "../utils/streakUtils";
+import { isFreeQuestionsExhausted, PLAN_LIMIT_CODE } from "../utils/planLimits";
 
 const router = Router();
 
@@ -45,6 +46,10 @@ router.post("/questions/:id/answer", requireAuth(), async (req, res) => {
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
 
+  if (isFreeQuestionsExhausted(user)) {
+    return res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Limite gratuito de questões atingido" });
+  }
+
   const correct = parsed.data.selectedKey === question.correctKey;
   const pointsEarned = correct ? 10 : 0;
 
@@ -56,8 +61,16 @@ router.post("/questions/:id/answer", requireAuth(), async (req, res) => {
     pointsEarned,
   });
 
-  if (correct) {
-    await db.update(usersTable).set({ points: user.points + pointsEarned }).where(eq(usersTable.id, user.id));
+  const userUpdates: Partial<typeof usersTable.$inferInsert> = {};
+  if (correct) userUpdates.points = user.points + pointsEarned;
+  if (Object.keys(userUpdates).length > 0) {
+    await db.update(usersTable).set(userUpdates).where(eq(usersTable.id, user.id));
+  }
+  if (user.planType === "free") {
+    await db
+      .update(usersTable)
+      .set({ freeQuestionsUsed: sql`${usersTable.freeQuestionsUsed} + 1` })
+      .where(eq(usersTable.id, user.id));
   }
 
   // Count total answers for question-count achievements

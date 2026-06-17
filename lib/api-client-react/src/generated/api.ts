@@ -61,7 +61,9 @@ import type {
   StudyPlan,
   UserProfile,
   UserProfileUpdate,
-  WeeklyActivity
+  WeeklyActivity,
+  WiapyWebhook200,
+  WiapyWebhookPayload
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -301,6 +303,77 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
+
+export const getWiapyWebhookUrl = () => {
+
+
+
+
+  return `/api/webhooks/wiapy`
+}
+
+/**
+ * @summary Receives Wiapy payment confirmation and upgrades user to premium
+ */
+export const wiapyWebhook = async (wiapyWebhookPayload: WiapyWebhookPayload, options?: RequestInit): Promise<WiapyWebhook200> => {
+
+  return customFetch<WiapyWebhook200>(getWiapyWebhookUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      wiapyWebhookPayload,)
+  }
+);}
+
+
+
+
+export const getWiapyWebhookMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof wiapyWebhook>>, TError,{data: BodyType<WiapyWebhookPayload>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof wiapyWebhook>>, TError,{data: BodyType<WiapyWebhookPayload>}, TContext> => {
+
+const mutationKey = ['wiapyWebhook'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof wiapyWebhook>>, {data: BodyType<WiapyWebhookPayload>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  wiapyWebhook(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WiapyWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof wiapyWebhook>>>
+    export type WiapyWebhookMutationBody = BodyType<WiapyWebhookPayload>
+    export type WiapyWebhookMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Receives Wiapy payment confirmation and upgrades user to premium
+ */
+export const useWiapyWebhook = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof wiapyWebhook>>, TError,{data: BodyType<WiapyWebhookPayload>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof wiapyWebhook>>,
+        TError,
+        {data: BodyType<WiapyWebhookPayload>},
+        TContext
+      > => {
+      return useMutation(getWiapyWebhookMutationOptions(options));
+    }
 
 export const getGetMeUrl = () => {
 

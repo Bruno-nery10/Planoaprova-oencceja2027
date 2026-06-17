@@ -10,8 +10,9 @@ import {
   questionsTable,
   missionSessionsTable,
 } from "@workspace/db";
-import { eq, and, desc, inArray } from "drizzle-orm";
+import { eq, and, desc, inArray, sql } from "drizzle-orm";
 import OpenAI from "openai";
+import { isFreeAiExhausted, PLAN_LIMIT_CODE } from "../../utils/planLimits";
 
 const router = Router();
 
@@ -422,11 +423,20 @@ router.get("/ai/rooms/:roomId/conversation", async (req, res) => {
       .limit(1);
 
     if (!conv) {
+      if (isFreeAiExhausted(user)) {
+        return res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Limite gratuito do Professor IA atingido" });
+      }
       const [created] = await db
         .insert(conversations)
         .values({ roomId, userId: String(user.id), title: `Professor IA — ${room.name}` })
         .returning();
       conv = created;
+      if (user.planType === "free") {
+        await db
+          .update(usersTable)
+          .set({ freeAiUsed: sql`${usersTable.freeAiUsed} + 1` })
+          .where(eq(usersTable.id, user.id));
+      }
     }
 
     const msgs = await db

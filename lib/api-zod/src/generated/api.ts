@@ -51,6 +51,20 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * @summary Receives Wiapy payment confirmation and upgrades user to premium
+ */
+export const WiapyWebhookBody = zod.object({
+  "status": zod.string().optional(),
+  "email": zod.string().optional(),
+  "secret": zod.string().optional()
+})
+
+export const WiapyWebhookResponse = zod.object({
+  "received": zod.boolean().optional()
+})
+
+
+/**
  * @summary Get current user profile
  */
 export const GetMeResponse = zod.object({
@@ -62,7 +76,11 @@ export const GetMeResponse = zod.object({
   "level": zod.string().nullish(),
   "points": zod.number(),
   "isAdmin": zod.boolean(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "planType": zod.enum(['legacy', 'free', 'premium']),
+  "freeQuestionsUsed": zod.number(),
+  "freeSimulationsUsed": zod.number(),
+  "freeAiUsed": zod.number()
 })
 
 
@@ -83,7 +101,11 @@ export const UpdateMeResponse = zod.object({
   "level": zod.string().nullish(),
   "points": zod.number(),
   "isAdmin": zod.boolean(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "planType": zod.enum(['legacy', 'free', 'premium']),
+  "freeQuestionsUsed": zod.number(),
+  "freeSimulationsUsed": zod.number(),
+  "freeAiUsed": zod.number()
 })
 
 
@@ -103,7 +125,11 @@ export const SetLevelResponse = zod.object({
   "level": zod.string().nullish(),
   "points": zod.number(),
   "isAdmin": zod.boolean(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "planType": zod.enum(['legacy', 'free', 'premium']),
+  "freeQuestionsUsed": zod.number(),
+  "freeSimulationsUsed": zod.number(),
+  "freeAiUsed": zod.number()
 })
 
 

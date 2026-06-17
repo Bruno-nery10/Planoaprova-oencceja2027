@@ -1,0 +1,245 @@
+ATUALIZAÇÃO IMPORTANTE — MONETIZAÇÃO DA PLATAFORMA PLANO APROVAÇÃO
+
+OBJETIVO
+
+Implementar um sistema Freemium dentro da Plataforma Plano Aprovação.
+
+O usuário poderá conhecer a plataforma gratuitamente por um período limitado e depois receberá uma oferta para desbloquear o acesso completo.
+
+IMPORTANTE:
+
+Os alunos que já possuem acesso ativo à plataforma NÃO devem ser afetados por essa atualização.
+
+A cobrança deve acontecer APENAS para novos usuários cadastrados após esta atualização.
+
+────────────────────────────
+
+REGRAS DE ACESSO GRATUITO
+
+Após criar a conta utilizando Google Login:
+
+O usuário recebe automaticamente:
+
+✅ 10 questões gratuitas
+
+✅ 1 Simulado gratuito
+
+✅ 1 Professor IA gratuito
+
+✅ Navegação livre na plataforma durante 20 minutos
+
+O objetivo é permitir que o aluno experimente a plataforma e perceba valor antes da oferta.
+
+────────────────────────────
+
+CONTADOR DE TEMPO
+
+Após o cadastro:
+
+Iniciar um contador invisível de 20 minutos.
+
+Ao completar 20 minutos:
+
+Bloquear os recursos premium.
+
+────────────────────────────
+
+O QUE DEVE SER BLOQUEADO
+
+Após o período gratuito:
+
+❌ Novos simulados
+
+❌ Novas questões
+
+❌ Novos acessos aos Professores IA
+
+❌ Salas de estudo
+
+❌ Desafios diários
+
+❌ Ranking
+
+❌ Relatórios completos
+
+❌ Recursos futuros
+
+O usuário continua podendo navegar pela plataforma.
+
+O objetivo NÃO é expulsar o usuário.
+
+Ele deve continuar vendo tudo o que existe dentro da plataforma.
+
+Apenas não poderá continuar utilizando os recursos.
+
+────────────────────────────
+
+POPUP DE CONVERSÃO
+
+Quando o tempo gratuito terminar:
+
+Exibir um popup moderno e profissional.
+
+Headline:
+
+🎓 Seu período gratuito terminou
+
+Subheadline:
+
+Você já conheceu a Plataforma Plano Aprovação.
+
+Agora desbloqueie acesso completo até o Encceja 2026.
+
+Benefícios:
+
+✅ Professores IA ilimitados
+
+✅ Simulados ilimitados
+
+✅ Questões ilimitadas
+
+✅ Ranking de alunos
+
+✅ Missão do Dia
+
+✅ Relatórios completos
+
+✅ Ensino Fundamental
+
+✅ Ensino Médio
+
+✅ Atualizações futuras
+
+Preço:
+
+De R$97,00
+
+Por apenas R$47,00
+
+Botão:
+
+🚀 DESBLOQUEAR ACESSO AGORA
+
+────────────────────────────
+
+CHECKOUT
+
+Ao clicar no botão:
+
+Redirecionar para:
+
+https://pay.wiapy.com/ly3yuS5oRlE
+
+────────────────────────────
+
+INTEGRAÇÃO DE PAGAMENTO
+
+Implementar integração via Webhook/Payload da Wiapy.
+
+Objetivo:
+
+Quando a Wiapy confirmar pagamento aprovado:
+
+status = paid
+
+O sistema deve:
+
+1. Identificar o usuário pelo e-mail utilizado na compra.
+
+2. Localizar automaticamente a conta cadastrada.
+
+3. Alterar o status:
+
+free → premium
+
+4. Liberar imediatamente:
+
+✅ Professores IA ilimitados
+
+✅ Simulados ilimitados
+
+✅ Questões ilimitadas
+
+✅ Salas de estudo
+
+✅ Ranking
+
+✅ Relatórios
+
+✅ Todos os recursos premium
+
+5. Remover permanentemente o popup de cobrança.
+
+────────────────────────────
+
+IMPORTANTE
+
+NÃO aplicar cobrança aos usuários já existentes.
+
+Criar um campo no banco:
+
+plan_type
+
+Valores:
+
+legacy
+free
+premium
+
+Usuários atuais:
+
+plan_type = legacy
+
+Usuários novos:
+
+plan_type = free
+
+Após pagamento:
+
+plan_type = premium
+
+Regra:
+
+Se plan_type = legacy
+
+Nunca mostrar popup.
+
+Nunca limitar acesso.
+
+Nunca iniciar contador.
+
+────────────────────────────
+
+ADMINISTRAÇÃO
+
+Criar painel administrativo para visualizar:
+
+• Nome
+• Email
+• Data de cadastro
+• Tipo de plano
+• Tempo restante gratuito
+• Status de pagamento
+
+Filtros:
+
+Todos
+Legacy
+Free
+Premium
+
+────────────────────────────
+
+OBJETIVO FINAL
+
+Transformar a Plataforma Plano Aprovação em um modelo Freemium.
+
+O usuário experimenta gratuitamente.
+
+Percebe valor.
+
+Recebe a oferta.
+
+Paga R$47,00.
+
+O sistema libera automaticamente o acesso completo através da validação do payload/webhook da Wiapy.

@@ -1,13 +1,15 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ClerkProvider, SignIn, SignUp, Show, useClerk, useUser } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { ptBR } from "@clerk/localizations";
 import { Switch, Route, Redirect, useLocation, Router as WouterRouter } from 'wouter';
-import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, QueryCache, MutationCache, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useGetMe, getGetMeQueryKey, setAuthTokenGetter } from "@workspace/api-client-react";
+import { PaywallModal } from "@/components/PaywallModal";
+import { onPaywall, emitPaywall, isPlanLimitError, type PaywallReason } from "@/lib/paywallBus";
 
 import Home from "./pages/Home";
 import NotFound from "./pages/not-found";
@@ -30,7 +32,16 @@ import Onboarding from "./pages/Onboarding";
 import MapaAprovacao from "./pages/MapaAprovacao";
 import Ranking from "./pages/Ranking";
 
-const queryClient = new QueryClient();
+function handlePlanLimit(error: unknown) {
+  if (isPlanLimitError(error)) {
+    emitPaywall("limit");
+  }
+}
+
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: handlePlanLimit }),
+  mutationCache: new MutationCache({ onError: handlePlanLimit }),
+});
 
 // Restore admin key session from localStorage on app load
 const storedAdminKey = localStorage.getItem("admin_key");
@@ -222,6 +233,53 @@ function ClerkQueryClientCacheInvalidator() {
   return null;
 }
 
+const FREE_TRIAL_MS = 20 * 60 * 1000;
+
+function PaywallProvider({ children }: { children: React.ReactNode }) {
+  const { isSignedIn } = useUser();
+  const { data: me } = useGetMe({
+    query: { queryKey: getGetMeQueryKey(), enabled: !!isSignedIn },
+  });
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<PaywallReason>("limit");
+
+  // Global PLAN_LIMIT errors (from any query/mutation)
+  useEffect(() => {
+    return onPaywall((r) => {
+      setReason(r);
+      setOpen(true);
+    });
+  }, []);
+
+  // 20-minute free trial expiry (only for plan_type === "free")
+  const planType = me?.planType;
+  const createdAt = me?.createdAt;
+  useEffect(() => {
+    if (planType !== "free" || !createdAt) return;
+    const trialEnd = new Date(createdAt).getTime() + FREE_TRIAL_MS;
+    const remaining = trialEnd - Date.now();
+    if (remaining <= 0) {
+      emitPaywall("trial");
+      return;
+    }
+    const timer = setTimeout(() => emitPaywall("trial"), remaining);
+    return () => clearTimeout(timer);
+  }, [planType, createdAt]);
+
+  // Auto-close the paywall once the user is no longer on the free plan
+  // (e.g. after the Wiapy webhook upgrades them to premium and getMe refetches).
+  useEffect(() => {
+    if (planType && planType !== "free") setOpen(false);
+  }, [planType]);
+
+  return (
+    <>
+      {children}
+      <PaywallModal open={open} reason={reason} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
 function ClerkProviderWithRoutes() {
   const [, setLocation] = useLocation();
 
@@ -238,6 +296,7 @@ function ClerkProviderWithRoutes() {
     >
       <QueryClientProvider client={queryClient}>
         <ClerkQueryClientCacheInvalidator />
+        <PaywallProvider>
         <Switch>
           <Route path="/" component={HomeRedirect} />
           <Route path="/sign-in/*?" component={SignInPage} />
@@ -311,6 +370,7 @@ function ClerkProviderWithRoutes() {
 
           <Route component={NotFound} />
         </Switch>
+        </PaywallProvider>
       </QueryClientProvider>
     </ClerkProvider>
   );

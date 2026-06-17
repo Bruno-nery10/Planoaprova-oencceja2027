@@ -9,6 +9,21 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface WiapyWebhookPayload {
+  status?: string;
+  email?: string;
+  secret?: string;
+}
+
+export type UserProfilePlanType = typeof UserProfilePlanType[keyof typeof UserProfilePlanType];
+
+
+export const UserProfilePlanType = {
+  legacy: 'legacy',
+  free: 'free',
+  premium: 'premium',
+} as const;
+
 export interface UserProfile {
   id: number;
   clerkId: string;
@@ -21,6 +36,10 @@ export interface UserProfile {
   points: number;
   isAdmin: boolean;
   createdAt: string;
+  planType: UserProfilePlanType;
+  freeQuestionsUsed: number;
+  freeSimulationsUsed: number;
+  freeAiUsed: number;
 }
 
 export interface UserProfileUpdate {
@@ -480,6 +499,10 @@ export interface MissionSession {
   passed: boolean;
   completedAt: string;
 }
+
+export type WiapyWebhook200 = {
+  received?: boolean;
+};
 
 export type ListRoomsParams = {
 level?: ListRoomsLevel;

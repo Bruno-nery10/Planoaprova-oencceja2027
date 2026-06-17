@@ -2,8 +2,9 @@ import { Router } from "express";
 import { requireAuth, getAuth } from "@clerk/express";
 import { db } from "@workspace/db";
 import { simulationsTable, questionsTable, usersTable, roomsTable, achievementsTable, userAchievementsTable, userAnswersTable } from "@workspace/db";
-import { eq, and, inArray, count } from "drizzle-orm";
+import { eq, and, inArray, count, sql } from "drizzle-orm";
 import { CreateSimulationBody, SubmitSimulationBody } from "@workspace/api-zod";
+import { isFreeSimulationsExhausted, PLAN_LIMIT_CODE } from "../utils/planLimits";
 
 const router = Router();
 
@@ -81,6 +82,10 @@ router.post("/simulations", requireAuth(), async (req, res) => {
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
 
+  if (isFreeSimulationsExhausted(user)) {
+    return res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Limite gratuito de simulados atingido" });
+  }
+
   const { level, roomIds, questionCount = 20 } = parsed.data;
   const requestedCount = Math.max(1, Math.min(questionCount, 100));
 
@@ -137,6 +142,13 @@ router.post("/simulations", requireAuth(), async (req, res) => {
     totalQuestions: selected.length,
     questionIds: selected.map(q => q.id),
   }).returning();
+
+  if (user.planType === "free") {
+    await db
+      .update(usersTable)
+      .set({ freeSimulationsUsed: sql`${usersTable.freeSimulationsUsed} + 1` })
+      .where(eq(usersTable.id, user.id));
+  }
 
   return res.status(201).json({
     id: sim.id,
