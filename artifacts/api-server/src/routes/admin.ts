@@ -13,7 +13,7 @@ import {
   achievementsTable,
   userAchievementsTable,
 } from "@workspace/db";
-import { eq, count, sql, and, or } from "drizzle-orm";
+import { eq, count, sql, and, or, lt } from "drizzle-orm";
 import { AdminCreateQuestionBody, AdminCreateEssayThemeBody, ListStudentsQueryParams } from "@workspace/api-zod";
 
 const router = Router();
@@ -116,6 +116,23 @@ router.post("/admin/fix-names", async (req, res) => {
   }
 
   return res.json({ total: usersToFix.length, updated, skipped, errors });
+});
+
+// POST /api/admin/backfill-legacy — one-time grandfather of pre-freemium users.
+// Sets plan_type='legacy' for every "free" user created before the freemium
+// launch. Idempotent and future-safe: the cutoff is fixed, so users who sign
+// up after launch are never affected, and re-running has no effect.
+const FREEMIUM_LAUNCH_CUTOFF = new Date("2026-06-17T20:31:15.000Z");
+router.post("/admin/backfill-legacy", async (req, res) => {
+  if (!(await requireAdmin(req, res))) return;
+
+  const updated = await db
+    .update(usersTable)
+    .set({ planType: "legacy" })
+    .where(and(eq(usersTable.planType, "free"), lt(usersTable.createdAt, FREEMIUM_LAUNCH_CUTOFF)))
+    .returning({ id: usersTable.id });
+
+  return res.json({ cutoff: FREEMIUM_LAUNCH_CUTOFF.toISOString(), updated: updated.length });
 });
 
 function computeStreak(answers: Array<{ createdAt: Date }>): number {
