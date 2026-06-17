@@ -3,4 +3,4 @@
 - [Orval ID types](orval-id-types.md) — generated hooks use `number` IDs; always parse string route params before passing to hooks
 - [Essay correction JSONB](essay-correction-jsonb.md) — `correction` is JSONB not in the generated Essay TS type; access via `(essay as any).correction`
 - [Protected route auth pattern](protected-route-auth.md) — ProtectedRoute must use useUser() from Clerk first; calling only useGetMe() causes a redirect loop on API errors
-- [plan_type legacy backfill](plan-type-backfill.md) — plan_type default 'free' backfills ALL existing rows; existing users must be set to 'legacy' at deploy or they get paywalled (PROD backfill still pending)
+- [plan_type legacy backfill](plan-type-backfill.md) — plan_type default 'free' paywalls existing users; prod DATA backfill needs a guarded admin endpoint (executeSql prod is read-only). DONE: 133 users → legacy
