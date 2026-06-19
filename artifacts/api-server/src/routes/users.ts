@@ -1,17 +1,48 @@
 import { Router } from "express";
 import { requireAuth, getAuth, clerkClient } from "@clerk/express";
 import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { usersTable, accessGrantsTable } from "@workspace/db";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import { UpdateMeBody, SetLevelBody } from "@workspace/api-zod";
+import { getTrialStatus } from "../utils/planLimits";
 
 const router = Router();
 
-async function getOrCreateUser(auth: { userId?: string | null; subject?: string }) {
-  const clerkId = (auth.userId ?? auth.subject)!;
-  const existing = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
-  if (existing.length > 0) return existing[0];
-  return null;
+type UserRow = typeof usersTable.$inferSelect;
+
+/** Attach computed trialStatus to every user response sent to the frontend. */
+function serializeUserProfile(user: UserRow) {
+  return { ...user, trialStatus: getTrialStatus(user) };
+}
+
+/**
+ * Consume a pending manual access grant (add-by-email). Matched on normalized
+ * email; only upgrades a still-"free" user. Marks the grant consumed so it is
+ * applied exactly once. Returns the possibly-upgraded user row.
+ */
+async function consumeAccessGrant(user: UserRow): Promise<UserRow> {
+  const [grant] = await db
+    .select()
+    .from(accessGrantsTable)
+    .where(and(isNull(accessGrantsTable.consumedAt), sql`lower(${accessGrantsTable.email}) = ${user.email.toLowerCase()}`))
+    .limit(1);
+
+  if (!grant) return user;
+
+  await db
+    .update(accessGrantsTable)
+    .set({ consumedAt: new Date(), consumedByUserId: user.id })
+    .where(eq(accessGrantsTable.id, grant.id));
+
+  if (user.planType === "free") {
+    const [updated] = await db
+      .update(usersTable)
+      .set({ planType: grant.planType })
+      .where(eq(usersTable.id, user.id))
+      .returning();
+    return updated ?? user;
+  }
+  return user;
 }
 
 // GET /api/users/me
@@ -43,11 +74,12 @@ router.get("/users/me", requireAuth(), async (req, res) => {
 
   if (existing.length === 0) {
     const profile = await fetchClerkProfile();
-    const [user] = await db.insert(usersTable).values({ clerkId, ...profile }).returning();
-    return res.json(user);
+    const [created] = await db.insert(usersTable).values({ clerkId, ...profile }).returning();
+    const user = await consumeAccessGrant(created!);
+    return res.json(serializeUserProfile(user));
   }
 
-  const user = existing[0];
+  let user = existing[0]!;
   // If name is the generic fallback, try to update from Clerk
   if (user.name === "Aluno" || !user.name) {
     const profile = await fetchClerkProfile();
@@ -56,11 +88,12 @@ router.get("/users/me", requireAuth(), async (req, res) => {
         .set({ name: profile.name, email: profile.email, avatarUrl: profile.avatarUrl })
         .where(eq(usersTable.clerkId, clerkId))
         .returning();
-      return res.json(updated);
+      if (updated) user = updated;
     }
   }
 
-  return res.json(user);
+  user = await consumeAccessGrant(user);
+  return res.json(serializeUserProfile(user));
 });
 
 // PUT /api/users/me
@@ -78,7 +111,7 @@ router.put("/users/me", requireAuth(), async (req, res) => {
     .returning();
 
   if (!updated) return res.status(404).json({ error: "User not found" });
-  return res.json(updated);
+  return res.json(serializeUserProfile(updated));
 });
 
 // POST /api/users/me/level
@@ -96,7 +129,7 @@ router.post("/users/me/level", requireAuth(), async (req, res) => {
     .returning();
 
   if (!updated) return res.status(404).json({ error: "User not found" });
-  return res.json(updated);
+  return res.json(serializeUserProfile(updated));
 });
 
 export default router;

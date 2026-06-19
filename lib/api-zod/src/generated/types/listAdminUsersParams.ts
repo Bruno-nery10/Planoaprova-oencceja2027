@@ -5,9 +5,11 @@
  * Plano Aprovação API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListAdminUsersFilter } from './listAdminUsersFilter';
 import type { ListAdminUsersLevel } from './listAdminUsersLevel';
 
 export type ListAdminUsersParams = {
+filter?: ListAdminUsersFilter;
 level?: ListAdminUsersLevel;
 search?: string;
 limit?: number;

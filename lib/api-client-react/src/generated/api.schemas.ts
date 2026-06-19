@@ -13,6 +13,12 @@ export interface WiapyWebhookPayload {
   status?: string;
   email?: string;
   secret?: string;
+  /** @nullable */
+  amount?: number | string | null;
+  /** @nullable */
+  coupon?: string | null;
+  /** @nullable */
+  transactionId?: string | null;
 }
 
 export type UserProfilePlanType = typeof UserProfilePlanType[keyof typeof UserProfilePlanType];
@@ -23,6 +29,21 @@ export const UserProfilePlanType = {
   free: 'free',
   premium: 'premium',
 } as const;
+
+export interface TrialStatus {
+  limited: boolean;
+  expired: boolean;
+  /** @nullable */
+  expiresAt?: string | null;
+  questionsUsed?: number;
+  questionsLimit?: number;
+  simulationsUsed?: number;
+  simulationsLimit?: number;
+  aiInteractionsUsed?: number;
+  aiInteractionsLimit?: number;
+  /** @nullable */
+  reason?: string | null;
+}
 
 export interface UserProfile {
   id: number;
@@ -40,6 +61,9 @@ export interface UserProfile {
   freeQuestionsUsed: number;
   freeSimulationsUsed: number;
   freeAiUsed: number;
+  freeAiInteractionsUsed: number;
+  blocked: boolean;
+  trialStatus: TrialStatus;
 }
 
 export interface UserProfileUpdate {
@@ -367,6 +391,15 @@ export interface AdminStats {
   emStudents?: number;
 }
 
+export type StudentSummaryPlanType = typeof StudentSummaryPlanType[keyof typeof StudentSummaryPlanType];
+
+
+export const StudentSummaryPlanType = {
+  legacy: 'legacy',
+  free: 'free',
+  premium: 'premium',
+} as const;
+
 export interface StudentSummary {
   id: number;
   name: string;
@@ -382,6 +415,8 @@ export interface StudentSummary {
   createdAt: string;
   /** @nullable */
   lastAccessAt?: string | null;
+  planType: StudentSummaryPlanType;
+  blocked: boolean;
 }
 
 export interface StudentsPage {
@@ -500,6 +535,179 @@ export interface MissionSession {
   completedAt: string;
 }
 
+export interface CouponRedeemInput {
+  code: string;
+}
+
+export type CouponRedeemResultStatus = typeof CouponRedeemResultStatus[keyof typeof CouponRedeemResultStatus];
+
+
+export const CouponRedeemResultStatus = {
+  granted: 'granted',
+  use_on_checkout: 'use_on_checkout',
+  invalid: 'invalid',
+} as const;
+
+export interface CouponRedeemResult {
+  status: CouponRedeemResultStatus;
+  message: string;
+  /** @nullable */
+  planType?: string | null;
+  /** @nullable */
+  discountLabel?: string | null;
+}
+
+export type AdminUserActionAction = typeof AdminUserActionAction[keyof typeof AdminUserActionAction];
+
+
+export const AdminUserActionAction = {
+  grant_premium: 'grant_premium',
+  remove_premium: 'remove_premium',
+  reset_trial: 'reset_trial',
+  extend_trial: 'extend_trial',
+  block: 'block',
+  unblock: 'unblock',
+  delete: 'delete',
+} as const;
+
+export interface AdminUserAction {
+  action: AdminUserActionAction;
+  days?: number;
+}
+
+export type AdminBulkUserActionAction = typeof AdminBulkUserActionAction[keyof typeof AdminBulkUserActionAction];
+
+
+export const AdminBulkUserActionAction = {
+  grant_premium: 'grant_premium',
+  remove_premium: 'remove_premium',
+  block: 'block',
+  unblock: 'unblock',
+  extend_trial: 'extend_trial',
+} as const;
+
+export interface AdminBulkUserAction {
+  ids: number[];
+  action: AdminBulkUserActionAction;
+  days?: number;
+}
+
+export interface AdminActionResult {
+  success: boolean;
+  updated: number;
+}
+
+export type AdminAddUserInputPlanType = typeof AdminAddUserInputPlanType[keyof typeof AdminAddUserInputPlanType];
+
+
+export const AdminAddUserInputPlanType = {
+  free: 'free',
+  premium: 'premium',
+} as const;
+
+export interface AdminAddUserInput {
+  email: string;
+  planType?: AdminAddUserInputPlanType;
+  note?: string;
+}
+
+export interface AdminAddUserResult {
+  success: boolean;
+  applied: boolean;
+  message?: string;
+}
+
+export type CouponInputDiscountType = typeof CouponInputDiscountType[keyof typeof CouponInputDiscountType];
+
+
+export const CouponInputDiscountType = {
+  percent: 'percent',
+  fixed: 'fixed',
+} as const;
+
+export interface CouponInput {
+  code: string;
+  description?: string;
+  discountType: CouponInputDiscountType;
+  discountValue: number;
+  active?: boolean;
+  /** @nullable */
+  validUntil?: string | null;
+  /** @nullable */
+  usageLimit?: number | null;
+}
+
+export type CouponDiscountType = typeof CouponDiscountType[keyof typeof CouponDiscountType];
+
+
+export const CouponDiscountType = {
+  percent: 'percent',
+  fixed: 'fixed',
+} as const;
+
+export interface Coupon {
+  id: number;
+  code: string;
+  /** @nullable */
+  description?: string | null;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  active: boolean;
+  /** @nullable */
+  validUntil?: string | null;
+  /** @nullable */
+  usageLimit?: number | null;
+  usageCount: number;
+  createdAt: string;
+}
+
+export type CouponWithStatsDiscountType = typeof CouponWithStatsDiscountType[keyof typeof CouponWithStatsDiscountType];
+
+
+export const CouponWithStatsDiscountType = {
+  percent: 'percent',
+  fixed: 'fixed',
+} as const;
+
+export interface CouponWithStats {
+  id: number;
+  code: string;
+  /** @nullable */
+  description?: string | null;
+  discountType: CouponWithStatsDiscountType;
+  discountValue: number;
+  active: boolean;
+  /** @nullable */
+  validUntil?: string | null;
+  /** @nullable */
+  usageLimit?: number | null;
+  usageCount: number;
+  createdAt: string;
+  redemptions: number;
+  revenueCents: number;
+}
+
+export interface TopCoupon {
+  code: string;
+  uses: number;
+  revenueCents: number;
+}
+
+export interface AdminDashboard {
+  totalUsers: number;
+  freeUsers: number;
+  premiumUsers: number;
+  legacyUsers: number;
+  blockedUsers: number;
+  newToday: number;
+  newThisWeek: number;
+  conversionRate: number;
+  revenueTotalCents: number;
+  revenueMonthCents: number;
+  revenueTodayCents: number;
+  topCoupons: TopCoupon[];
+}
+
 export type WiapyWebhook200 = {
   received?: boolean;
 };
@@ -517,11 +725,24 @@ export const ListRoomsLevel = {
 } as const;
 
 export type ListAdminUsersParams = {
+filter?: ListAdminUsersFilter;
 level?: ListAdminUsersLevel;
 search?: string;
 limit?: number;
 offset?: number;
 };
+
+export type ListAdminUsersFilter = typeof ListAdminUsersFilter[keyof typeof ListAdminUsersFilter];
+
+
+export const ListAdminUsersFilter = {
+  all: 'all',
+  free: 'free',
+  premium: 'premium',
+  legacy: 'legacy',
+  blocked: 'blocked',
+  inactive: 'inactive',
+} as const;
 
 export type ListAdminUsersLevel = typeof ListAdminUsersLevel[keyof typeof ListAdminUsersLevel];
 
@@ -552,5 +773,13 @@ limit?: number;
 
 export type GetMissionHistory200 = {
   sessions: MissionSession[];
+};
+
+export type ListCoupons200 = {
+  coupons: CouponWithStats[];
+};
+
+export type DeleteCoupon200 = {
+  success: boolean;
 };
 

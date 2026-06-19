@@ -12,7 +12,7 @@ import {
 } from "@workspace/db";
 import { eq, and, desc, inArray, sql } from "drizzle-orm";
 import OpenAI from "openai";
-import { isFreeAiExhausted, PLAN_LIMIT_CODE } from "../../utils/planLimits";
+import { isTrialExpired, PLAN_LIMIT_CODE } from "../../utils/planLimits";
 
 const router = Router();
 
@@ -423,8 +423,8 @@ router.get("/ai/rooms/:roomId/conversation", async (req, res) => {
       .limit(1);
 
     if (!conv) {
-      if (isFreeAiExhausted(user)) {
-        return res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Limite gratuito do Professor IA atingido" });
+      if (isTrialExpired(user)) {
+        return res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Seu período de teste gratuito expirou" });
       }
       const [created] = await db
         .insert(conversations)
@@ -468,8 +468,22 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     const [conv] = await db.select().from(conversations).where(eq(conversations.id, convId)).limit(1);
     if (!conv || conv.userId !== String(user.id)) { res.status(404).json({ error: "Conversa não encontrada" }); return; }
 
+    if (isTrialExpired(user)) {
+      res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Seu período de teste gratuito expirou" });
+      return;
+    }
+
     const [room] = await db.select().from(roomsTable).where(eq(roomsTable.id, conv.roomId)).limit(1);
     if (!room) { res.status(404).json({ error: "Sala não encontrada" }); return; }
+
+    // Count each student message toward the free AI-interaction limit + track activity.
+    {
+      const aiUpdates: Partial<typeof usersTable.$inferInsert> = { lastActiveAt: new Date() };
+      if (user.planType === "free") {
+        aiUpdates.freeAiInteractionsUsed = sql`${usersTable.freeAiInteractionsUsed} + 1` as unknown as number;
+      }
+      await db.update(usersTable).set(aiUpdates).where(eq(usersTable.id, user.id));
+    }
 
     // ── Student stats for personalisation ──────────────────────────────────
     const answers = await db

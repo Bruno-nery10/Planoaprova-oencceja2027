@@ -5,6 +5,7 @@
  * Plano Aprovação API
  * OpenAPI spec version: 0.1.0
  */
+import type { TrialStatus } from './trialStatus';
 import type { UserProfilePlanType } from './userProfilePlanType';
 
 export interface UserProfile {
@@ -23,4 +24,7 @@ export interface UserProfile {
   freeQuestionsUsed: number;
   freeSimulationsUsed: number;
   freeAiUsed: number;
+  freeAiInteractionsUsed: number;
+  blocked: boolean;
+  trialStatus: TrialStatus;
 }

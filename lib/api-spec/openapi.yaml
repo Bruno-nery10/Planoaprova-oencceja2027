@@ -590,6 +590,11 @@ paths:
       tags: [admin]
       summary: List all students (admin) with search and pagination
       parameters:
+        - name: filter
+          in: query
+          schema:
+            type: string
+            enum: [all, free, premium, legacy, blocked, inactive]
         - name: level
           in: query
           schema:
@@ -744,6 +749,204 @@ paths:
               schema:
                 $ref: "#/components/schemas/EssayTheme"
 
+  /coupons/redeem:
+    post:
+      operationId: redeemCoupon
+      tags: [users]
+      summary: Redeem a coupon in-app (100%-off grants premium instantly)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CouponRedeemInput"
+      responses:
+        "200":
+          description: Redemption result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CouponRedeemResult"
+
+  /admin/dashboard:
+    get:
+      operationId: getAdminDashboard
+      tags: [admin]
+      summary: Admin dashboard metrics (users, signups, conversion, revenue, top coupons)
+      responses:
+        "200":
+          description: Dashboard metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDashboard"
+
+  /admin/users/add:
+    post:
+      operationId: adminAddUser
+      tags: [admin]
+      summary: Pre-authorize a user by email (manual add)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminAddUserInput"
+      responses:
+        "200":
+          description: Grant result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAddUserResult"
+
+  /admin/users/bulk:
+    post:
+      operationId: adminBulkUserAction
+      tags: [admin]
+      summary: Perform an action on multiple users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminBulkUserAction"
+      responses:
+        "200":
+          description: Bulk action result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminActionResult"
+
+  /admin/users/{id}/action:
+    post:
+      operationId: adminUserAction
+      tags: [admin]
+      summary: Perform an action on a single user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUserAction"
+      responses:
+        "200":
+          description: Action result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminActionResult"
+
+  /admin/users/{id}/view-as:
+    get:
+      operationId: viewStudentAsAdmin
+      tags: [admin]
+      summary: Read-only student view (logs admin access)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Student detailed stats (read-only view)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentDetailedStats"
+        "404":
+          description: Not found
+
+  /admin/coupons:
+    get:
+      operationId: listCoupons
+      tags: [admin]
+      summary: List coupons with usage and revenue stats
+      responses:
+        "200":
+          description: Coupons
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [coupons]
+                properties:
+                  coupons:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CouponWithStats"
+    post:
+      operationId: createCoupon
+      tags: [admin]
+      summary: Create a coupon
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CouponInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Coupon"
+
+  /admin/coupons/{id}:
+    put:
+      operationId: updateCoupon
+      tags: [admin]
+      summary: Update a coupon
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CouponInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Coupon"
+    delete:
+      operationId: deleteCoupon
+      tags: [admin]
+      summary: Delete a coupon
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success:
+                    type: boolean
+
 components:
   schemas:
     HealthStatus:
@@ -762,10 +965,16 @@ components:
           type: string
         secret:
           type: string
+        amount:
+          type: ["number", "string", "null"]
+        coupon:
+          type: ["string", "null"]
+        transactionId:
+          type: ["string", "null"]
 
     UserProfile:
       type: object
-      required: [id, clerkId, name, email, points, isAdmin, createdAt, planType, freeQuestionsUsed, freeSimulationsUsed, freeAiUsed]
+      required: [id, clerkId, name, email, points, isAdmin, createdAt, planType, blocked, freeQuestionsUsed, freeSimulationsUsed, freeAiUsed, freeAiInteractionsUsed, trialStatus]
       properties:
         id:
           type: integer
@@ -794,6 +1003,12 @@ components:
           type: integer
         freeAiUsed:
           type: integer
+        freeAiInteractionsUsed:
+          type: integer
+        blocked:
+          type: boolean
+        trialStatus:
+          $ref: "#/components/schemas/TrialStatus"
 
     UserProfileUpdate:
       type: object
@@ -1384,7 +1599,7 @@ components:
 
     StudentSummary:
       type: object
-      required: [id, name, email, questionsAnswered, correctRate, simulationsCompleted, totalPoints, createdAt]
+      required: [id, name, email, questionsAnswered, correctRate, simulationsCompleted, totalPoints, createdAt, planType, blocked]
       properties:
         id:
           type: integer
@@ -1408,6 +1623,11 @@ components:
           type: string
         lastAccessAt:
           type: ["string", "null"]
+        planType:
+          type: string
+          enum: [legacy, free, premium]
+        blocked:
+          type: boolean
 
     StudentsPage:
       type: object
@@ -1633,3 +1853,223 @@ components:
         completedAt:
           type: string
           format: date-time
+
+    TrialStatus:
+      type: object
+      required: [limited, expired]
+      properties:
+        limited:
+          type: boolean
+        expired:
+          type: boolean
+        expiresAt:
+          type: ["string", "null"]
+        questionsUsed:
+          type: integer
+        questionsLimit:
+          type: integer
+        simulationsUsed:
+          type: integer
+        simulationsLimit:
+          type: integer
+        aiInteractionsUsed:
+          type: integer
+        aiInteractionsLimit:
+          type: integer
+        reason:
+          type: ["string", "null"]
+
+    CouponRedeemInput:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+
+    CouponRedeemResult:
+      type: object
+      required: [status, message]
+      properties:
+        status:
+          type: string
+          enum: [granted, use_on_checkout, invalid]
+        message:
+          type: string
+        planType:
+          type: ["string", "null"]
+        discountLabel:
+          type: ["string", "null"]
+
+    AdminUserAction:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [grant_premium, remove_premium, reset_trial, extend_trial, block, unblock, delete]
+        days:
+          type: integer
+
+    AdminBulkUserAction:
+      type: object
+      required: [ids, action]
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+        action:
+          type: string
+          enum: [grant_premium, remove_premium, block, unblock, extend_trial]
+        days:
+          type: integer
+
+    AdminActionResult:
+      type: object
+      required: [success, updated]
+      properties:
+        success:
+          type: boolean
+        updated:
+          type: integer
+
+    AdminAddUserInput:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+        planType:
+          type: string
+          enum: [free, premium]
+        note:
+          type: string
+
+    AdminAddUserResult:
+      type: object
+      required: [success, applied]
+      properties:
+        success:
+          type: boolean
+        applied:
+          type: boolean
+        message:
+          type: string
+
+    CouponInput:
+      type: object
+      required: [code, discountType, discountValue]
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        discountType:
+          type: string
+          enum: [percent, fixed]
+        discountValue:
+          type: integer
+        active:
+          type: boolean
+        validUntil:
+          type: ["string", "null"]
+        usageLimit:
+          type: ["integer", "null"]
+
+    Coupon:
+      type: object
+      required: [id, code, discountType, discountValue, active, usageCount, createdAt]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        description:
+          type: ["string", "null"]
+        discountType:
+          type: string
+          enum: [percent, fixed]
+        discountValue:
+          type: integer
+        active:
+          type: boolean
+        validUntil:
+          type: ["string", "null"]
+        usageLimit:
+          type: ["integer", "null"]
+        usageCount:
+          type: integer
+        createdAt:
+          type: string
+
+    CouponWithStats:
+      type: object
+      required: [id, code, discountType, discountValue, active, usageCount, createdAt, redemptions, revenueCents]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        description:
+          type: ["string", "null"]
+        discountType:
+          type: string
+          enum: [percent, fixed]
+        discountValue:
+          type: integer
+        active:
+          type: boolean
+        validUntil:
+          type: ["string", "null"]
+        usageLimit:
+          type: ["integer", "null"]
+        usageCount:
+          type: integer
+        createdAt:
+          type: string
+        redemptions:
+          type: integer
+        revenueCents:
+          type: integer
+
+    TopCoupon:
+      type: object
+      required: [code, uses, revenueCents]
+      properties:
+        code:
+          type: string
+        uses:
+          type: integer
+        revenueCents:
+          type: integer
+
+    AdminDashboard:
+      type: object
+      required: [totalUsers, freeUsers, premiumUsers, legacyUsers, blockedUsers, newToday, newThisWeek, conversionRate, revenueTotalCents, revenueMonthCents, revenueTodayCents, topCoupons]
+      properties:
+        totalUsers:
+          type: integer
+        freeUsers:
+          type: integer
+        premiumUsers:
+          type: integer
+        legacyUsers:
+          type: integer
+        blockedUsers:
+          type: integer
+        newToday:
+          type: integer
+        newThisWeek:
+          type: integer
+        conversionRate:
+          type: number
+        revenueTotalCents:
+          type: integer
+        revenueMonthCents:
+          type: integer
+        revenueTodayCents:
+          type: integer
+        topCoupons:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopCoupon"

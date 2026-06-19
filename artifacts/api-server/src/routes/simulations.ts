@@ -4,7 +4,7 @@ import { db } from "@workspace/db";
 import { simulationsTable, questionsTable, usersTable, roomsTable, achievementsTable, userAchievementsTable, userAnswersTable } from "@workspace/db";
 import { eq, and, inArray, count, sql } from "drizzle-orm";
 import { CreateSimulationBody, SubmitSimulationBody } from "@workspace/api-zod";
-import { isFreeSimulationsExhausted, PLAN_LIMIT_CODE } from "../utils/planLimits";
+import { isTrialExpired, PLAN_LIMIT_CODE } from "../utils/planLimits";
 
 const router = Router();
 
@@ -82,8 +82,8 @@ router.post("/simulations", requireAuth(), async (req, res) => {
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
 
-  if (isFreeSimulationsExhausted(user)) {
-    return res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Limite gratuito de simulados atingido" });
+  if (isTrialExpired(user)) {
+    return res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Seu período de teste gratuito expirou" });
   }
 
   const { level, roomIds, questionCount = 20 } = parsed.data;
@@ -143,12 +143,11 @@ router.post("/simulations", requireAuth(), async (req, res) => {
     questionIds: selected.map(q => q.id),
   }).returning();
 
+  const simUserUpdates: Partial<typeof usersTable.$inferInsert> = { lastActiveAt: new Date() };
   if (user.planType === "free") {
-    await db
-      .update(usersTable)
-      .set({ freeSimulationsUsed: sql`${usersTable.freeSimulationsUsed} + 1` })
-      .where(eq(usersTable.id, user.id));
+    simUserUpdates.freeSimulationsUsed = sql`${usersTable.freeSimulationsUsed} + 1` as unknown as number;
   }
+  await db.update(usersTable).set(simUserUpdates).where(eq(usersTable.id, user.id));
 
   return res.status(201).json({
     id: sim.id,

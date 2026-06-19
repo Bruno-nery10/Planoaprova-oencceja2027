@@ -21,16 +21,27 @@ import type {
 
 import type {
   Achievement,
+  AdminActionResult,
+  AdminAddUserInput,
+  AdminAddUserResult,
+  AdminBulkUserAction,
+  AdminDashboard,
   AdminQuestionInput,
   AdminStats,
+  AdminUserAction,
   AiConversationWithMessages,
   AiMessageInput,
   AnswerInput,
   AnswerResult,
   ApprovalMapItem,
+  Coupon,
+  CouponInput,
+  CouponRedeemInput,
+  CouponRedeemResult,
   DailyChallenge,
   DailyChallengeAnswer,
   DashboardStats,
+  DeleteCoupon200,
   Essay,
   EssayCorrection,
   EssayInput,
@@ -41,6 +52,7 @@ import type {
   HealthStatus,
   LevelSelection,
   ListAdminUsersParams,
+  ListCoupons200,
   ListRoomsParams,
   ListStudentsParams,
   ProgressSummary,
@@ -3037,5 +3049,734 @@ export const useAdminCreateEssayTheme = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminCreateEssayThemeMutationOptions(options));
+    }
+
+export const getRedeemCouponUrl = () => {
+
+
+
+
+  return `/api/coupons/redeem`
+}
+
+/**
+ * @summary Redeem a coupon in-app (100%-off grants premium instantly)
+ */
+export const redeemCoupon = async (couponRedeemInput: CouponRedeemInput, options?: RequestInit): Promise<CouponRedeemResult> => {
+
+  return customFetch<CouponRedeemResult>(getRedeemCouponUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      couponRedeemInput,)
+  }
+);}
+
+
+
+
+export const getRedeemCouponMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redeemCoupon>>, TError,{data: BodyType<CouponRedeemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof redeemCoupon>>, TError,{data: BodyType<CouponRedeemInput>}, TContext> => {
+
+const mutationKey = ['redeemCoupon'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof redeemCoupon>>, {data: BodyType<CouponRedeemInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  redeemCoupon(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RedeemCouponMutationResult = NonNullable<Awaited<ReturnType<typeof redeemCoupon>>>
+    export type RedeemCouponMutationBody = BodyType<CouponRedeemInput>
+    export type RedeemCouponMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Redeem a coupon in-app (100%-off grants premium instantly)
+ */
+export const useRedeemCoupon = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redeemCoupon>>, TError,{data: BodyType<CouponRedeemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof redeemCoupon>>,
+        TError,
+        {data: BodyType<CouponRedeemInput>},
+        TContext
+      > => {
+      return useMutation(getRedeemCouponMutationOptions(options));
+    }
+
+export const getGetAdminDashboardUrl = () => {
+
+
+
+
+  return `/api/admin/dashboard`
+}
+
+/**
+ * @summary Admin dashboard metrics (users, signups, conversion, revenue, top coupons)
+ */
+export const getAdminDashboard = async ( options?: RequestInit): Promise<AdminDashboard> => {
+
+  return customFetch<AdminDashboard>(getGetAdminDashboardUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminDashboardQueryKey = () => {
+    return [
+    `/api/admin/dashboard`
+    ] as const;
+    }
+
+
+export const getGetAdminDashboardQueryOptions = <TData = Awaited<ReturnType<typeof getAdminDashboard>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminDashboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminDashboardQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminDashboard>>> = ({ signal }) => getAdminDashboard({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminDashboard>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminDashboardQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminDashboard>>>
+export type GetAdminDashboardQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Admin dashboard metrics (users, signups, conversion, revenue, top coupons)
+ */
+
+export function useGetAdminDashboard<TData = Awaited<ReturnType<typeof getAdminDashboard>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminDashboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminDashboardQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAdminAddUserUrl = () => {
+
+
+
+
+  return `/api/admin/users/add`
+}
+
+/**
+ * @summary Pre-authorize a user by email (manual add)
+ */
+export const adminAddUser = async (adminAddUserInput: AdminAddUserInput, options?: RequestInit): Promise<AdminAddUserResult> => {
+
+  return customFetch<AdminAddUserResult>(getAdminAddUserUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      adminAddUserInput,)
+  }
+);}
+
+
+
+
+export const getAdminAddUserMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminAddUser>>, TError,{data: BodyType<AdminAddUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminAddUser>>, TError,{data: BodyType<AdminAddUserInput>}, TContext> => {
+
+const mutationKey = ['adminAddUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminAddUser>>, {data: BodyType<AdminAddUserInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminAddUser(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminAddUserMutationResult = NonNullable<Awaited<ReturnType<typeof adminAddUser>>>
+    export type AdminAddUserMutationBody = BodyType<AdminAddUserInput>
+    export type AdminAddUserMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Pre-authorize a user by email (manual add)
+ */
+export const useAdminAddUser = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminAddUser>>, TError,{data: BodyType<AdminAddUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminAddUser>>,
+        TError,
+        {data: BodyType<AdminAddUserInput>},
+        TContext
+      > => {
+      return useMutation(getAdminAddUserMutationOptions(options));
+    }
+
+export const getAdminBulkUserActionUrl = () => {
+
+
+
+
+  return `/api/admin/users/bulk`
+}
+
+/**
+ * @summary Perform an action on multiple users
+ */
+export const adminBulkUserAction = async (adminBulkUserAction: AdminBulkUserAction, options?: RequestInit): Promise<AdminActionResult> => {
+
+  return customFetch<AdminActionResult>(getAdminBulkUserActionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      adminBulkUserAction,)
+  }
+);}
+
+
+
+
+export const getAdminBulkUserActionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminBulkUserAction>>, TError,{data: BodyType<AdminBulkUserAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminBulkUserAction>>, TError,{data: BodyType<AdminBulkUserAction>}, TContext> => {
+
+const mutationKey = ['adminBulkUserAction'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminBulkUserAction>>, {data: BodyType<AdminBulkUserAction>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminBulkUserAction(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminBulkUserActionMutationResult = NonNullable<Awaited<ReturnType<typeof adminBulkUserAction>>>
+    export type AdminBulkUserActionMutationBody = BodyType<AdminBulkUserAction>
+    export type AdminBulkUserActionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Perform an action on multiple users
+ */
+export const useAdminBulkUserAction = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminBulkUserAction>>, TError,{data: BodyType<AdminBulkUserAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminBulkUserAction>>,
+        TError,
+        {data: BodyType<AdminBulkUserAction>},
+        TContext
+      > => {
+      return useMutation(getAdminBulkUserActionMutationOptions(options));
+    }
+
+export const getAdminUserActionUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/users/${id}/action`
+}
+
+/**
+ * @summary Perform an action on a single user
+ */
+export const adminUserAction = async (id: number,
+    adminUserAction: AdminUserAction, options?: RequestInit): Promise<AdminActionResult> => {
+
+  return customFetch<AdminActionResult>(getAdminUserActionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      adminUserAction,)
+  }
+);}
+
+
+
+
+export const getAdminUserActionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUserAction>>, TError,{id: number;data: BodyType<AdminUserAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUserAction>>, TError,{id: number;data: BodyType<AdminUserAction>}, TContext> => {
+
+const mutationKey = ['adminUserAction'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUserAction>>, {id: number;data: BodyType<AdminUserAction>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminUserAction(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUserActionMutationResult = NonNullable<Awaited<ReturnType<typeof adminUserAction>>>
+    export type AdminUserActionMutationBody = BodyType<AdminUserAction>
+    export type AdminUserActionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Perform an action on a single user
+ */
+export const useAdminUserAction = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUserAction>>, TError,{id: number;data: BodyType<AdminUserAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminUserAction>>,
+        TError,
+        {id: number;data: BodyType<AdminUserAction>},
+        TContext
+      > => {
+      return useMutation(getAdminUserActionMutationOptions(options));
+    }
+
+export const getViewStudentAsAdminUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/users/${id}/view-as`
+}
+
+/**
+ * @summary Read-only student view (logs admin access)
+ */
+export const viewStudentAsAdmin = async (id: number, options?: RequestInit): Promise<StudentDetailedStats> => {
+
+  return customFetch<StudentDetailedStats>(getViewStudentAsAdminUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getViewStudentAsAdminQueryKey = (id: number,) => {
+    return [
+    `/api/admin/users/${id}/view-as`
+    ] as const;
+    }
+
+
+export const getViewStudentAsAdminQueryOptions = <TData = Awaited<ReturnType<typeof viewStudentAsAdmin>>, TError = ErrorType<void>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof viewStudentAsAdmin>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getViewStudentAsAdminQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof viewStudentAsAdmin>>> = ({ signal }) => viewStudentAsAdmin(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof viewStudentAsAdmin>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ViewStudentAsAdminQueryResult = NonNullable<Awaited<ReturnType<typeof viewStudentAsAdmin>>>
+export type ViewStudentAsAdminQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read-only student view (logs admin access)
+ */
+
+export function useViewStudentAsAdmin<TData = Awaited<ReturnType<typeof viewStudentAsAdmin>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof viewStudentAsAdmin>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getViewStudentAsAdminQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListCouponsUrl = () => {
+
+
+
+
+  return `/api/admin/coupons`
+}
+
+/**
+ * @summary List coupons with usage and revenue stats
+ */
+export const listCoupons = async ( options?: RequestInit): Promise<ListCoupons200> => {
+
+  return customFetch<ListCoupons200>(getListCouponsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCouponsQueryKey = () => {
+    return [
+    `/api/admin/coupons`
+    ] as const;
+    }
+
+
+export const getListCouponsQueryOptions = <TData = Awaited<ReturnType<typeof listCoupons>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCoupons>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCouponsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCoupons>>> = ({ signal }) => listCoupons({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCoupons>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCouponsQueryResult = NonNullable<Awaited<ReturnType<typeof listCoupons>>>
+export type ListCouponsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List coupons with usage and revenue stats
+ */
+
+export function useListCoupons<TData = Awaited<ReturnType<typeof listCoupons>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCoupons>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCouponsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateCouponUrl = () => {
+
+
+
+
+  return `/api/admin/coupons`
+}
+
+/**
+ * @summary Create a coupon
+ */
+export const createCoupon = async (couponInput: CouponInput, options?: RequestInit): Promise<Coupon> => {
+
+  return customFetch<Coupon>(getCreateCouponUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      couponInput,)
+  }
+);}
+
+
+
+
+export const getCreateCouponMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCoupon>>, TError,{data: BodyType<CouponInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCoupon>>, TError,{data: BodyType<CouponInput>}, TContext> => {
+
+const mutationKey = ['createCoupon'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCoupon>>, {data: BodyType<CouponInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCoupon(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCouponMutationResult = NonNullable<Awaited<ReturnType<typeof createCoupon>>>
+    export type CreateCouponMutationBody = BodyType<CouponInput>
+    export type CreateCouponMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a coupon
+ */
+export const useCreateCoupon = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCoupon>>, TError,{data: BodyType<CouponInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCoupon>>,
+        TError,
+        {data: BodyType<CouponInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCouponMutationOptions(options));
+    }
+
+export const getUpdateCouponUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/coupons/${id}`
+}
+
+/**
+ * @summary Update a coupon
+ */
+export const updateCoupon = async (id: number,
+    couponInput: CouponInput, options?: RequestInit): Promise<Coupon> => {
+
+  return customFetch<Coupon>(getUpdateCouponUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      couponInput,)
+  }
+);}
+
+
+
+
+export const getUpdateCouponMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCoupon>>, TError,{id: number;data: BodyType<CouponInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCoupon>>, TError,{id: number;data: BodyType<CouponInput>}, TContext> => {
+
+const mutationKey = ['updateCoupon'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCoupon>>, {id: number;data: BodyType<CouponInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCoupon(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCouponMutationResult = NonNullable<Awaited<ReturnType<typeof updateCoupon>>>
+    export type UpdateCouponMutationBody = BodyType<CouponInput>
+    export type UpdateCouponMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a coupon
+ */
+export const useUpdateCoupon = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCoupon>>, TError,{id: number;data: BodyType<CouponInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCoupon>>,
+        TError,
+        {id: number;data: BodyType<CouponInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCouponMutationOptions(options));
+    }
+
+export const getDeleteCouponUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/coupons/${id}`
+}
+
+/**
+ * @summary Delete a coupon
+ */
+export const deleteCoupon = async (id: number, options?: RequestInit): Promise<DeleteCoupon200> => {
+
+  return customFetch<DeleteCoupon200>(getDeleteCouponUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteCouponMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCoupon>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCoupon>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteCoupon'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCoupon>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteCoupon(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCouponMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCoupon>>>
+
+    export type DeleteCouponMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a coupon
+ */
+export const useDeleteCoupon = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCoupon>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCoupon>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteCouponMutationOptions(options));
     }
 

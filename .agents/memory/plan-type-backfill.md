@@ -38,7 +38,6 @@ Working pattern for a one-time prod DATA write (NOT schema — schema is handled
    sandbox does NOT expose `process.env`, so secrets are only reachable via shell env vars.
 4. Verify with a read-only `executeSql({environment:"production"})` SELECT.
 
-**Status:** DONE. Production had 133 pre-launch users all defaulted to `free`; backfill set all 133
-to `legacy` (cutoff `2026-06-17T20:31:15Z`). Verified: prod is now 133 `legacy`, 0 `free`.
-The `POST /api/admin/backfill-legacy` endpoint was left in place — it is ADMIN_KEY-guarded and
-permanently safe due to the fixed cutoff.
+The guarded `backfill-legacy` admin endpoint should stay in place: with a fixed launch cutoff it is
+idempotent (users created after the cutoff are never touched; re-running is a no-op), so it is safe
+to leave permanently.

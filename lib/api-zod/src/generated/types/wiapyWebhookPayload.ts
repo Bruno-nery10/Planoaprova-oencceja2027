@@ -10,4 +10,10 @@ export interface WiapyWebhookPayload {
   status?: string;
   email?: string;
   secret?: string;
+  /** @nullable */
+  amount?: number | string | null;
+  /** @nullable */
+  coupon?: string | null;
+  /** @nullable */
+  transactionId?: string | null;
 }

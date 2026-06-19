@@ -1,0 +1,315 @@
+ATUALIZAÇÃO DA PLATAFORMA PLANO APROVAÇÃO
+
+IMPORTANTE:
+
+NÃO recriar a área administrativa.
+
+NÃO alterar o layout atual.
+
+NÃO modificar funcionalidades já existentes.
+
+NÃO remover recursos da plataforma.
+
+A área administrativa já existe e está funcionando.
+
+O objetivo desta atualização é apenas adicionar novas funcionalidades administrativas e melhorar o sistema Freemium.
+
+────────────────────────────
+
+ATUALIZAÇÃO DO TESTE GRATUITO
+
+O período de teste atual está muito curto.
+
+O objetivo é permitir que o aluno conheça a plataforma, utilize os recursos e perceba valor antes de receber a oferta de desbloqueio.
+
+Nova lógica:
+
+Permitir que o usuário utilize livremente:
+
+✅ Professores IA
+
+✅ Simulados
+
+✅ Salas de estudo
+
+✅ Ranking
+
+✅ Dashboard
+
+✅ Relatórios
+
+✅ Missão do Dia
+
+✅ Ensino Fundamental
+
+✅ Ensino Médio
+
+O bloqueio não deve acontecer rapidamente.
+
+O aluno deve primeiro experimentar a plataforma.
+
+────────────────────────────
+
+NOVA REGRA DE BLOQUEIO
+
+Exibir o popup apenas quando o usuário realmente tiver utilizado a plataforma.
+
+Utilizar uma combinação inteligente de regras:
+
+• 24 horas após cadastro
+
+OU
+
+• Mais de 30 questões respondidas
+
+OU
+
+• Mais de 3 simulados realizados
+
+OU
+
+• Mais de 20 interações com Professores IA
+
+A condição que ocorrer primeiro ativa o popup.
+
+Objetivo:
+
+Fazer o aluno gostar da plataforma antes da oferta.
+
+────────────────────────────
+
+ATUALIZAÇÃO DA OFERTA
+
+Manter preço oficial:
+
+R$47,00
+
+Pagamento único.
+
+Acesso vitalício.
+
+Atualizar todos os textos internos para:
+
+"Desbloqueie acesso vitalício por apenas R$47."
+
+────────────────────────────
+
+SISTEMA DE CUPONS
+
+Adicionar sistema de cupons promocionais.
+
+Funções:
+
+✅ Criar cupom
+
+✅ Editar cupom
+
+✅ Excluir cupom
+
+✅ Ativar ou desativar cupom
+
+✅ Definir validade
+
+✅ Definir limite de utilização
+
+✅ Definir desconto em percentual
+
+✅ Definir desconto em valor fixo
+
+Exemplos:
+
+PLANO10
+
+R$10 OFF
+
+ENCCEJA20
+
+20% OFF
+
+VIP30
+
+30% OFF
+
+ALUNO100
+
+100% OFF
+
+────────────────────────────
+
+RELATÓRIOS DOS CUPONS
+
+Adicionar:
+
+• Quantidade de usos
+
+• Receita gerada
+
+• Usuários que utilizaram
+
+• Data de utilização
+
+• Taxa de conversão por cupom
+
+────────────────────────────
+
+ATUALIZAÇÃO DA ÁREA ADMINISTRATIVA EXISTENTE
+
+Adicionar novas ações administrativas.
+
+Não recriar painel.
+
+Apenas adicionar novas funções.
+
+────────────────────────────
+
+GESTÃO DE ALUNOS
+
+Adicionar funções:
+
+✅ Liberar acesso Premium
+
+✅ Remover acesso Premium
+
+✅ Converter usuário Free para Premium
+
+✅ Converter usuário Premium para Free
+
+✅ Resetar período de teste
+
+✅ Estender período de teste
+
+✅ Adicionar usuário manualmente
+
+✅ Excluir usuário
+
+✅ Bloquear usuário
+
+✅ Desbloquear usuário
+
+────────────────────────────
+
+VISUALIZAÇÃO DE USUÁRIOS
+
+Adicionar filtros:
+
+• Todos
+
+• Gratuitos
+
+• Premium
+
+• Fundadores
+
+• Bloqueados
+
+• Inativos
+
+Pesquisar por:
+
+• Nome
+
+• Email
+
+────────────────────────────
+
+FUNÇÃO "ENTRAR COMO ALUNO"
+
+Adicionar botão:
+
+👁️ Entrar como Aluno
+
+Ao clicar:
+
+O administrador poderá acessar a conta do usuário sem necessidade de senha.
+
+Objetivo:
+
+• Resolver suporte
+
+• Investigar problemas
+
+• Visualizar experiência do aluno
+
+• Testar funcionalidades
+
+Registrar log de acesso administrativo.
+
+────────────────────────────
+
+LIBERAÇÃO EM MASSA
+
+Adicionar seleção múltipla.
+
+Permitir:
+
+✅ Liberar Premium para vários alunos
+
+✅ Remover Premium de vários alunos
+
+✅ Bloquear vários usuários
+
+✅ Desbloquear vários usuários
+
+✅ Aplicar extensão de teste em massa
+
+────────────────────────────
+
+DASHBOARD ADMINISTRATIVO
+
+Adicionar indicadores:
+
+• Total de usuários
+
+• Usuários gratuitos
+
+• Usuários Premium
+
+• Usuários bloqueados
+
+• Novos cadastros hoje
+
+• Novos cadastros na semana
+
+• Conversão Free → Premium
+
+• Receita total
+
+• Receita mensal
+
+• Receita diária
+
+• Cupons mais utilizados
+
+────────────────────────────
+
+COMPATIBILIDADE
+
+Garantir funcionamento com:
+
+✅ Sistema atual de login
+
+✅ Sistema atual de pagamento
+
+✅ Integração Wiapy
+
+✅ Liberação automática via webhook
+
+✅ Usuários existentes
+
+────────────────────────────
+
+REGRA IMPORTANTE
+
+Usuários atuais da plataforma devem permanecer exatamente como estão.
+
+Nenhum usuário atual deve perder acesso.
+
+Nenhum usuário atual deve receber bloqueios inesperados.
+
+Esta atualização deve afetar apenas novos usuários cadastrados após a implementação.
+
+────────────────────────────
+
+OBJETIVO FINAL
+
+Transformar a Plataforma Plano Aprovação em um sistema profissional de gestão e monetização, mantendo todas as funcionalidades atuais e adicionando ferramentas avançadas de administração, cupons, controle de usuários e aumento de conversão.

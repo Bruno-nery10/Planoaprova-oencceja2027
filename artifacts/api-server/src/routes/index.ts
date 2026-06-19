@@ -13,6 +13,7 @@ import adminRouter from "./admin";
 import aiRouter from "./ai/index";
 import rankingRouter from "./ranking";
 import webhooksRouter from "./webhooks";
+import couponsRouter from "./coupons";
 
 const router: IRouter = Router();
 
@@ -30,5 +31,6 @@ router.use(adminRouter);
 router.use(aiRouter);
 router.use(rankingRouter);
 router.use(webhooksRouter);
+router.use(couponsRouter);
 
 export default router;

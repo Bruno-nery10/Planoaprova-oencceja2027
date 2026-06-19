@@ -56,7 +56,10 @@ export const HealthCheckResponse = zod.object({
 export const WiapyWebhookBody = zod.object({
   "status": zod.string().optional(),
   "email": zod.string().optional(),
-  "secret": zod.string().optional()
+  "secret": zod.string().optional(),
+  "amount": zod.union([zod.number(),zod.string()]).nullish(),
+  "coupon": zod.string().nullish(),
+  "transactionId": zod.string().nullish()
 })
 
 export const WiapyWebhookResponse = zod.object({
@@ -80,7 +83,21 @@ export const GetMeResponse = zod.object({
   "planType": zod.enum(['legacy', 'free', 'premium']),
   "freeQuestionsUsed": zod.number(),
   "freeSimulationsUsed": zod.number(),
-  "freeAiUsed": zod.number()
+  "freeAiUsed": zod.number(),
+  "freeAiInteractionsUsed": zod.number(),
+  "blocked": zod.boolean(),
+  "trialStatus": zod.object({
+  "limited": zod.boolean(),
+  "expired": zod.boolean(),
+  "expiresAt": zod.string().nullish(),
+  "questionsUsed": zod.number().optional(),
+  "questionsLimit": zod.number().optional(),
+  "simulationsUsed": zod.number().optional(),
+  "simulationsLimit": zod.number().optional(),
+  "aiInteractionsUsed": zod.number().optional(),
+  "aiInteractionsLimit": zod.number().optional(),
+  "reason": zod.string().nullish()
+})
 })
 
 
@@ -105,7 +122,21 @@ export const UpdateMeResponse = zod.object({
   "planType": zod.enum(['legacy', 'free', 'premium']),
   "freeQuestionsUsed": zod.number(),
   "freeSimulationsUsed": zod.number(),
-  "freeAiUsed": zod.number()
+  "freeAiUsed": zod.number(),
+  "freeAiInteractionsUsed": zod.number(),
+  "blocked": zod.boolean(),
+  "trialStatus": zod.object({
+  "limited": zod.boolean(),
+  "expired": zod.boolean(),
+  "expiresAt": zod.string().nullish(),
+  "questionsUsed": zod.number().optional(),
+  "questionsLimit": zod.number().optional(),
+  "simulationsUsed": zod.number().optional(),
+  "simulationsLimit": zod.number().optional(),
+  "aiInteractionsUsed": zod.number().optional(),
+  "aiInteractionsLimit": zod.number().optional(),
+  "reason": zod.string().nullish()
+})
 })
 
 
@@ -129,7 +160,21 @@ export const SetLevelResponse = zod.object({
   "planType": zod.enum(['legacy', 'free', 'premium']),
   "freeQuestionsUsed": zod.number(),
   "freeSimulationsUsed": zod.number(),
-  "freeAiUsed": zod.number()
+  "freeAiUsed": zod.number(),
+  "freeAiInteractionsUsed": zod.number(),
+  "blocked": zod.boolean(),
+  "trialStatus": zod.object({
+  "limited": zod.boolean(),
+  "expired": zod.boolean(),
+  "expiresAt": zod.string().nullish(),
+  "questionsUsed": zod.number().optional(),
+  "questionsLimit": zod.number().optional(),
+  "simulationsUsed": zod.number().optional(),
+  "simulationsLimit": zod.number().optional(),
+  "aiInteractionsUsed": zod.number().optional(),
+  "aiInteractionsLimit": zod.number().optional(),
+  "reason": zod.string().nullish()
+})
 })
 
 
@@ -579,6 +624,7 @@ export const GetAdminStatsResponse = zod.object({
  * @summary List all students (admin) with search and pagination
  */
 export const ListAdminUsersQueryParams = zod.object({
+  "filter": zod.enum(['all', 'free', 'premium', 'legacy', 'blocked', 'inactive']).optional(),
   "level": zod.enum(['EF', 'EM']).optional(),
   "search": zod.coerce.string().optional(),
   "limit": zod.coerce.number().optional(),
@@ -597,7 +643,9 @@ export const ListAdminUsersResponse = zod.object({
   "simulationsCompleted": zod.number(),
   "totalPoints": zod.number(),
   "createdAt": zod.string(),
-  "lastAccessAt": zod.string().nullish()
+  "lastAccessAt": zod.string().nullish(),
+  "planType": zod.enum(['legacy', 'free', 'premium']),
+  "blocked": zod.boolean()
 })),
   "total": zod.number()
 })
@@ -625,7 +673,9 @@ export const ListStudentsResponse = zod.object({
   "simulationsCompleted": zod.number(),
   "totalPoints": zod.number(),
   "createdAt": zod.string(),
-  "lastAccessAt": zod.string().nullish()
+  "lastAccessAt": zod.string().nullish(),
+  "planType": zod.enum(['legacy', 'free', 'premium']),
+  "blocked": zod.boolean()
 })),
   "total": zod.number()
 })
@@ -759,6 +809,225 @@ export const AdminCreateEssayThemeBody = zod.object({
   "title": zod.string(),
   "description": zod.string(),
   "level": zod.string()
+})
+
+
+/**
+ * @summary Redeem a coupon in-app (100%-off grants premium instantly)
+ */
+export const RedeemCouponBody = zod.object({
+  "code": zod.string()
+})
+
+export const RedeemCouponResponse = zod.object({
+  "status": zod.enum(['granted', 'use_on_checkout', 'invalid']),
+  "message": zod.string(),
+  "planType": zod.string().nullish(),
+  "discountLabel": zod.string().nullish()
+})
+
+
+/**
+ * @summary Admin dashboard metrics (users, signups, conversion, revenue, top coupons)
+ */
+export const GetAdminDashboardResponse = zod.object({
+  "totalUsers": zod.number(),
+  "freeUsers": zod.number(),
+  "premiumUsers": zod.number(),
+  "legacyUsers": zod.number(),
+  "blockedUsers": zod.number(),
+  "newToday": zod.number(),
+  "newThisWeek": zod.number(),
+  "conversionRate": zod.number(),
+  "revenueTotalCents": zod.number(),
+  "revenueMonthCents": zod.number(),
+  "revenueTodayCents": zod.number(),
+  "topCoupons": zod.array(zod.object({
+  "code": zod.string(),
+  "uses": zod.number(),
+  "revenueCents": zod.number()
+}))
+})
+
+
+/**
+ * @summary Pre-authorize a user by email (manual add)
+ */
+export const AdminAddUserBody = zod.object({
+  "email": zod.string(),
+  "planType": zod.enum(['free', 'premium']).optional(),
+  "note": zod.string().optional()
+})
+
+export const AdminAddUserResponse = zod.object({
+  "success": zod.boolean(),
+  "applied": zod.boolean(),
+  "message": zod.string().optional()
+})
+
+
+/**
+ * @summary Perform an action on multiple users
+ */
+export const AdminBulkUserActionBody = zod.object({
+  "ids": zod.array(zod.number()),
+  "action": zod.enum(['grant_premium', 'remove_premium', 'block', 'unblock', 'extend_trial']),
+  "days": zod.number().optional()
+})
+
+export const AdminBulkUserActionResponse = zod.object({
+  "success": zod.boolean(),
+  "updated": zod.number()
+})
+
+
+/**
+ * @summary Perform an action on a single user
+ */
+export const AdminUserActionParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const AdminUserActionBody = zod.object({
+  "action": zod.enum(['grant_premium', 'remove_premium', 'reset_trial', 'extend_trial', 'block', 'unblock', 'delete']),
+  "days": zod.number().optional()
+})
+
+export const AdminUserActionResponse = zod.object({
+  "success": zod.boolean(),
+  "updated": zod.number()
+})
+
+
+/**
+ * @summary Read-only student view (logs admin access)
+ */
+export const ViewStudentAsAdminParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ViewStudentAsAdminResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "avatarUrl": zod.string().nullish(),
+  "level": zod.string().nullish(),
+  "points": zod.number(),
+  "createdAt": zod.string(),
+  "lastAccessAt": zod.string().nullish(),
+  "questionsAnswered": zod.number(),
+  "correctRate": zod.number(),
+  "simulationsCompleted": zod.number(),
+  "essaysSubmitted": zod.number(),
+  "streak": zod.number(),
+  "roomProgress": zod.array(zod.object({
+  "roomId": zod.number(),
+  "roomName": zod.string(),
+  "subject": zod.string(),
+  "questionsAnswered": zod.number(),
+  "correctRate": zod.number()
+})),
+  "achievements": zod.array(zod.object({
+  "id": zod.number(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "icon": zod.string(),
+  "unlockedAt": zod.string()
+})),
+  "recentSimulations": zod.array(zod.object({
+  "id": zod.number(),
+  "level": zod.string(),
+  "status": zod.string(),
+  "score": zod.number().nullable(),
+  "correctCount": zod.number().nullable(),
+  "totalQuestions": zod.number(),
+  "completedAt": zod.string().nullable()
+})),
+  "recentEssays": zod.array(zod.object({
+  "id": zod.number(),
+  "status": zod.string(),
+  "score": zod.number().nullable(),
+  "wordCount": zod.number(),
+  "createdAt": zod.string()
+}))
+})
+
+
+/**
+ * @summary List coupons with usage and revenue stats
+ */
+export const ListCouponsResponse = zod.object({
+  "coupons": zod.array(zod.object({
+  "id": zod.number(),
+  "code": zod.string(),
+  "description": zod.string().nullish(),
+  "discountType": zod.enum(['percent', 'fixed']),
+  "discountValue": zod.number(),
+  "active": zod.boolean(),
+  "validUntil": zod.string().nullish(),
+  "usageLimit": zod.number().nullish(),
+  "usageCount": zod.number(),
+  "createdAt": zod.string(),
+  "redemptions": zod.number(),
+  "revenueCents": zod.number()
+}))
+})
+
+
+/**
+ * @summary Create a coupon
+ */
+export const CreateCouponBody = zod.object({
+  "code": zod.string(),
+  "description": zod.string().optional(),
+  "discountType": zod.enum(['percent', 'fixed']),
+  "discountValue": zod.number(),
+  "active": zod.boolean().optional(),
+  "validUntil": zod.string().nullish(),
+  "usageLimit": zod.number().nullish()
+})
+
+
+/**
+ * @summary Update a coupon
+ */
+export const UpdateCouponParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateCouponBody = zod.object({
+  "code": zod.string(),
+  "description": zod.string().optional(),
+  "discountType": zod.enum(['percent', 'fixed']),
+  "discountValue": zod.number(),
+  "active": zod.boolean().optional(),
+  "validUntil": zod.string().nullish(),
+  "usageLimit": zod.number().nullish()
+})
+
+export const UpdateCouponResponse = zod.object({
+  "id": zod.number(),
+  "code": zod.string(),
+  "description": zod.string().nullish(),
+  "discountType": zod.enum(['percent', 'fixed']),
+  "discountValue": zod.number(),
+  "active": zod.boolean(),
+  "validUntil": zod.string().nullish(),
+  "usageLimit": zod.number().nullish(),
+  "usageCount": zod.number(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Delete a coupon
+ */
+export const DeleteCouponParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteCouponResponse = zod.object({
+  "success": zod.boolean()
 })
 
 

@@ -9,6 +9,7 @@ import {
   getClerkProxyHost,
 } from "./middlewares/clerkProxyMiddleware";
 import router from "./routes";
+import { blockedMiddleware } from "./middlewares/blockedMiddleware";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
@@ -47,6 +48,8 @@ app.use(
     ),
   })),
 );
+
+app.use(blockedMiddleware);
 
 app.use("/api", router);
 

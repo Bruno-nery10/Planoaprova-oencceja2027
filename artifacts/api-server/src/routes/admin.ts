@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { requireAuth, getAuth, clerkClient } from "@clerk/express";
+import type { Request } from "express";
+import { getAuth, clerkClient } from "@clerk/express";
 import { timingSafeEqual } from "crypto";
 import { db } from "@workspace/db";
 import {
@@ -12,40 +13,45 @@ import {
   roomsTable,
   achievementsTable,
   userAchievementsTable,
+  accessGrantsTable,
+  adminAccessLogsTable,
+  paymentsTable,
+  couponRedemptionsTable,
 } from "@workspace/db";
-import { eq, count, sql, and, or, lt } from "drizzle-orm";
-import { AdminCreateQuestionBody, AdminCreateEssayThemeBody, ListStudentsQueryParams } from "@workspace/api-zod";
+import { eq, count, sql, and, or, lt, inArray } from "drizzle-orm";
+import {
+  AdminCreateQuestionBody,
+  AdminCreateEssayThemeBody,
+  ListStudentsQueryParams,
+  AdminUserActionBody,
+  AdminBulkUserActionBody,
+  AdminAddUserBody,
+} from "@workspace/api-zod";
+import { requireAdmin } from "../utils/requireAdmin";
 
 const router = Router();
 
-function checkAdminKey(req: any): boolean {
-  const adminKey = process.env.ADMIN_KEY;
-  if (!adminKey) return false;
-  const authHeader = req.headers["authorization"] as string | undefined;
-  if (!authHeader?.startsWith("Bearer ")) return false;
-  const provided = authHeader.slice(7);
-  if (provided.length !== adminKey.length) return false;
-  try {
-    return timingSafeEqual(Buffer.from(provided), Buffer.from(adminKey));
-  } catch {
-    return false;
-  }
-}
+const DEFAULT_EXTEND_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-async function requireAdmin(req: any, res: any): Promise<boolean> {
-  if (checkAdminKey(req)) return true;
-
-  const { userId } = getAuth(req);
-  if (!userId) {
-    res.status(401).json({ error: "Unauthorized" });
-    return false;
+/** Record a privileged admin action against a target user for audit purposes. */
+async function logAdminAction(req: Request, action: string, targetUserId: number | null): Promise<void> {
+  const { userId: adminClerkId } = getAuth(req);
+  let adminUserId: number | null = null;
+  if (adminClerkId) {
+    const [admin] = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.clerkId, adminClerkId))
+      .limit(1);
+    adminUserId = admin?.id ?? null;
   }
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, userId)).limit(1);
-  if (!user || !user.isAdmin) {
-    res.status(403).json({ error: "Admin access required" });
-    return false;
-  }
-  return true;
+  await db.insert(adminAccessLogsTable).values({
+    adminUserId,
+    adminClerkId: adminClerkId ?? null,
+    targetUserId,
+    action,
+  });
 }
 
 // POST /api/admin/session — validate admin key (no Clerk auth required)
@@ -209,6 +215,7 @@ async function handleListUsers(req: any, res: any) {
   const parsed = ListStudentsQueryParams.safeParse(req.query);
   const level = parsed.success ? parsed.data.level : undefined;
   const search = (req.query["search"] as string | undefined)?.toLowerCase();
+  const filter = (req.query["filter"] as string | undefined) ?? "all";
   const limit = parsed.success ? (parsed.data.limit ?? 50) : 50;
   const offset = parsed.success ? (parsed.data.offset ?? 0) : 0;
 
@@ -219,6 +226,22 @@ async function handleListUsers(req: any, res: any) {
     students = students.filter(u =>
       u.name.toLowerCase().includes(search) || u.email.toLowerCase().includes(search)
     );
+  }
+
+  // Segment filters for the admin user list.
+  const inactiveCutoff = Date.now() - 14 * DAY_MS;
+  switch (filter) {
+    case "free": students = students.filter(u => u.planType === "free"); break;
+    case "premium": students = students.filter(u => u.planType === "premium"); break;
+    case "legacy": students = students.filter(u => u.planType === "legacy"); break;
+    case "blocked": students = students.filter(u => u.blocked); break;
+    case "inactive":
+      students = students.filter(u => {
+        const last = u.lastActiveAt ? new Date(u.lastActiveAt).getTime() : new Date(u.createdAt).getTime();
+        return last < inactiveCutoff;
+      });
+      break;
+    default: break; // "all"
   }
 
   const total = students.length;
@@ -242,7 +265,7 @@ async function handleListUsers(req: any, res: any) {
     const timestamps = userAnswers.map(a => new Date(a.createdAt).getTime());
     const lastAccessAt = timestamps.length > 0
       ? new Date(Math.max(...timestamps)).toISOString()
-      : null;
+      : (u.lastActiveAt ? new Date(u.lastActiveAt).toISOString() : null);
 
     return {
       id: u.id,
@@ -251,6 +274,7 @@ async function handleListUsers(req: any, res: any) {
       avatarUrl: u.avatarUrl,
       level: u.level,
       planType: u.planType,
+      blocked: u.blocked,
       questionsAnswered: userAnswers.length,
       correctRate,
       simulationsCompleted,
@@ -336,15 +360,11 @@ router.get("/admin/students", async (req, res) => {
   return res.json({ students: result, total });
 });
 
-// GET /api/admin/users/:id/stats
-router.get("/admin/users/:id/stats", async (req, res) => {
-  if (!await requireAdmin(req, res)) return;
-
-  const userId = parseInt(req.params["id"] as string);
-  if (isNaN(userId)) return res.status(400).json({ error: "Invalid id" });
-
+// Builds the detailed per-student stats payload shared by the stats endpoint and
+// the read-only "view as student" endpoint. Returns null if the user is missing.
+async function computeStudentStats(userId: number) {
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
-  if (!user) return res.status(404).json({ error: "User not found" });
+  if (!user) return null;
 
   const allAnswers = await db.select().from(userAnswersTable).where(eq(userAnswersTable.userId, userId));
   const questionsAnswered = allAnswers.length;
@@ -366,7 +386,7 @@ router.get("/admin/users/:id/stats", async (req, res) => {
 
   const lastAccessAt = allAnswers.length > 0
     ? new Date(Math.max(...allAnswers.map(a => new Date(a.createdAt).getTime()))).toISOString()
-    : null;
+    : (user.lastActiveAt ? new Date(user.lastActiveAt).toISOString() : null);
 
   const rooms = user.level
     ? await db.select().from(roomsTable).where(eq(roomsTable.level, user.level))
@@ -434,7 +454,7 @@ router.get("/admin/users/:id/stats", async (req, res) => {
       createdAt: e.createdAt.toISOString(),
     }));
 
-  return res.json({
+  return {
     id: user.id,
     name: user.name,
     email: user.email,
@@ -452,6 +472,224 @@ router.get("/admin/users/:id/stats", async (req, res) => {
     achievements,
     recentSimulations,
     recentEssays,
+  };
+}
+
+// GET /api/admin/users/:id/stats
+router.get("/admin/users/:id/stats", async (req, res) => {
+  if (!await requireAdmin(req, res)) return;
+
+  const userId = parseInt(req.params["id"] as string);
+  if (isNaN(userId)) return res.status(400).json({ error: "Invalid id" });
+
+  const stats = await computeStudentStats(userId);
+  if (!stats) return res.status(404).json({ error: "User not found" });
+  return res.json(stats);
+});
+
+// GET /api/admin/users/:id/view-as — read-only student view; logs the access
+router.get("/admin/users/:id/view-as", async (req, res) => {
+  if (!await requireAdmin(req, res)) return;
+
+  const userId = parseInt(req.params["id"] as string);
+  if (isNaN(userId)) return res.status(400).json({ error: "Invalid id" });
+
+  const stats = await computeStudentStats(userId);
+  if (!stats) return res.status(404).json({ error: "User not found" });
+
+  await logAdminAction(req, "view_as_student", userId);
+  return res.json(stats);
+});
+
+// Apply a single admin action to a user row. Returns false if the action was a
+// no-op because the target was not found.
+async function applyUserAction(action: string, userId: number, days?: number): Promise<boolean> {
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!user) return false;
+
+  switch (action) {
+    case "grant_premium":
+      await db.update(usersTable).set({ planType: "premium" }).where(eq(usersTable.id, userId));
+      break;
+    case "remove_premium":
+      // Never gate legacy (Fundador) users — only downgrade actual premium users.
+      if (user.planType === "premium") {
+        await db.update(usersTable).set({ planType: "free" }).where(eq(usersTable.id, userId));
+      }
+      break;
+    case "reset_trial":
+      await db.update(usersTable).set({
+        freeQuestionsUsed: 0,
+        freeSimulationsUsed: 0,
+        freeAiInteractionsUsed: 0,
+        trialExtendedUntil: new Date(Date.now() + DAY_MS),
+      }).where(eq(usersTable.id, userId));
+      break;
+    case "extend_trial": {
+      const addDays = days && days > 0 ? days : DEFAULT_EXTEND_DAYS;
+      const base = user.trialExtendedUntil && user.trialExtendedUntil.getTime() > Date.now()
+        ? user.trialExtendedUntil.getTime()
+        : Date.now();
+      await db.update(usersTable)
+        .set({ trialExtendedUntil: new Date(base + addDays * DAY_MS) })
+        .where(eq(usersTable.id, userId));
+      break;
+    }
+    case "block":
+      await db.update(usersTable).set({ blocked: true }).where(eq(usersTable.id, userId));
+      break;
+    case "unblock":
+      await db.update(usersTable).set({ blocked: false }).where(eq(usersTable.id, userId));
+      break;
+    case "delete":
+      await db.delete(usersTable).where(eq(usersTable.id, userId));
+      break;
+    default:
+      return false;
+  }
+  return true;
+}
+
+// POST /api/admin/users/:id/action — single-user admin action
+router.post("/admin/users/:id/action", async (req, res) => {
+  if (!await requireAdmin(req, res)) return;
+
+  const userId = parseInt(req.params["id"] as string);
+  if (isNaN(userId)) return res.status(400).json({ error: "Invalid id" });
+
+  const parsed = AdminUserActionBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
+
+  const ok = await applyUserAction(parsed.data.action, userId, parsed.data.days);
+  if (!ok) return res.status(404).json({ error: "User not found" });
+
+  await logAdminAction(req, parsed.data.action, userId);
+  return res.json({ success: true, updated: 1 });
+});
+
+// POST /api/admin/users/bulk — bulk admin action
+router.post("/admin/users/bulk", async (req, res) => {
+  if (!await requireAdmin(req, res)) return;
+
+  const parsed = AdminBulkUserActionBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
+
+  let updated = 0;
+  for (const id of parsed.data.ids) {
+    const ok = await applyUserAction(parsed.data.action, id, parsed.data.days);
+    if (ok) {
+      updated++;
+      await logAdminAction(req, `bulk_${parsed.data.action}`, id);
+    }
+  }
+  return res.json({ success: true, updated });
+});
+
+// POST /api/admin/users/add — manual add user by email
+router.post("/admin/users/add", async (req, res) => {
+  if (!await requireAdmin(req, res)) return;
+
+  const parsed = AdminAddUserBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
+
+  const email = parsed.data.email.trim().toLowerCase();
+  const planType = parsed.data.planType ?? "premium";
+
+  const [existing] = await db
+    .select()
+    .from(usersTable)
+    .where(sql`lower(${usersTable.email}) = ${email}`)
+    .limit(1);
+
+  if (existing) {
+    // Already registered — upgrade immediately (only raises a free user's plan).
+    if (existing.planType === "free" && planType === "premium") {
+      await db.update(usersTable).set({ planType: "premium" }).where(eq(usersTable.id, existing.id));
+    }
+    await logAdminAction(req, "add_user_existing", existing.id);
+    return res.json({ success: true, applied: true, message: "Usuário já cadastrado — plano atualizado." });
+  }
+
+  // Not registered yet — pre-authorize via an access grant, consumed on first login.
+  await db.insert(accessGrantsTable).values({
+    email,
+    planType,
+    note: parsed.data.note ?? null,
+  });
+  await logAdminAction(req, "add_user_grant", null);
+  return res.json({
+    success: true,
+    applied: false,
+    message: "Convite registrado. O acesso será liberado no primeiro login deste e-mail.",
+  });
+});
+
+// GET /api/admin/dashboard — high-level metrics
+router.get("/admin/dashboard", async (req, res) => {
+  if (!await requireAdmin(req, res)) return;
+
+  const allUsers = await db
+    .select({ planType: usersTable.planType, blocked: usersTable.blocked, createdAt: usersTable.createdAt })
+    .from(usersTable)
+    .where(eq(usersTable.isAdmin, false));
+
+  const now = Date.now();
+  const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+  const weekAgo = now - 7 * DAY_MS;
+  const startOfMonth = new Date(); startOfMonth.setDate(1); startOfMonth.setHours(0, 0, 0, 0);
+
+  const totalUsers = allUsers.length;
+  const freeUsers = allUsers.filter(u => u.planType === "free").length;
+  const premiumUsers = allUsers.filter(u => u.planType === "premium").length;
+  const legacyUsers = allUsers.filter(u => u.planType === "legacy").length;
+  const blockedUsers = allUsers.filter(u => u.blocked).length;
+  const newToday = allUsers.filter(u => new Date(u.createdAt).getTime() >= startOfToday.getTime()).length;
+  const newThisWeek = allUsers.filter(u => new Date(u.createdAt).getTime() >= weekAgo).length;
+
+  const conversionBase = freeUsers + premiumUsers;
+  const conversionRate = conversionBase > 0
+    ? parseFloat(((premiumUsers / conversionBase) * 100).toFixed(1))
+    : 0;
+
+  const payments = await db
+    .select({ amountCents: paymentsTable.amountCents, createdAt: paymentsTable.createdAt })
+    .from(paymentsTable);
+
+  const revenueTotalCents = payments.reduce((sum, p) => sum + p.amountCents, 0);
+  const revenueMonthCents = payments
+    .filter(p => new Date(p.createdAt).getTime() >= startOfMonth.getTime())
+    .reduce((sum, p) => sum + p.amountCents, 0);
+  const revenueTodayCents = payments
+    .filter(p => new Date(p.createdAt).getTime() >= startOfToday.getTime())
+    .reduce((sum, p) => sum + p.amountCents, 0);
+
+  const couponStats = await db
+    .select({
+      code: couponRedemptionsTable.couponCode,
+      uses: sql<number>`count(*)::int`,
+      revenueCents: sql<number>`coalesce(sum(${couponRedemptionsTable.amountCents}), 0)::int`,
+    })
+    .from(couponRedemptionsTable)
+    .groupBy(couponRedemptionsTable.couponCode);
+
+  const topCoupons = couponStats
+    .map(c => ({ code: c.code, uses: Number(c.uses), revenueCents: Number(c.revenueCents) }))
+    .sort((a, b) => b.uses - a.uses)
+    .slice(0, 5);
+
+  return res.json({
+    totalUsers,
+    freeUsers,
+    premiumUsers,
+    legacyUsers,
+    blockedUsers,
+    newToday,
+    newThisWeek,
+    conversionRate,
+    revenueTotalCents,
+    revenueMonthCents,
+    revenueTodayCents,
+    topCoupons,
   });
 });
 

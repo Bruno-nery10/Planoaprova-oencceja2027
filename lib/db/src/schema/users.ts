@@ -12,9 +12,13 @@ export const usersTable = pgTable("users", {
   points: integer("points").notNull().default(0),
   isAdmin: boolean("is_admin").notNull().default(false),
   planType: text("plan_type").notNull().default("free"), // legacy | free | premium
+  blocked: boolean("blocked").notNull().default(false),
   freeQuestionsUsed: integer("free_questions_used").notNull().default(0),
   freeSimulationsUsed: integer("free_simulations_used").notNull().default(0),
-  freeAiUsed: integer("free_ai_used").notNull().default(0),
+  freeAiUsed: integer("free_ai_used").notNull().default(0), // legacy counter: AI conversations created (kept for history)
+  freeAiInteractionsUsed: integer("free_ai_interactions_used").notNull().default(0), // trial counter: AI messages sent
+  trialExtendedUntil: timestamp("trial_extended_until", { withTimezone: true }),
+  lastActiveAt: timestamp("last_active_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

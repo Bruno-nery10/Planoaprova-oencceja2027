@@ -5,6 +5,7 @@
  * Plano Aprovação API
  * OpenAPI spec version: 0.1.0
  */
+import type { StudentSummaryPlanType } from './studentSummaryPlanType';
 
 export interface StudentSummary {
   id: number;
@@ -21,4 +22,6 @@ export interface StudentSummary {
   createdAt: string;
   /** @nullable */
   lastAccessAt?: string | null;
+  planType: StudentSummaryPlanType;
+  blocked: boolean;
 }

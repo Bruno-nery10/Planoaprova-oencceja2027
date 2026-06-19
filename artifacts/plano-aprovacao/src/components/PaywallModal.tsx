@@ -1,4 +1,5 @@
-import { Crown, Check, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { Crown, Check, Sparkles, Ticket, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -7,6 +8,9 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useRedeemCoupon, getGetMeQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { PaywallReason } from "@/lib/paywallBus";
 
 const WIAPY_CHECKOUT_URL = "https://pay.wiapy.com/ly3yuS5oRlE";
@@ -29,10 +33,43 @@ export function PaywallModal({
   reason: PaywallReason;
   onClose: () => void;
 }) {
+  const queryClient = useQueryClient();
+  const redeemCoupon = useRedeemCoupon();
+  const [showCoupon, setShowCoupon] = useState(false);
+  const [code, setCode] = useState("");
+  const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
+
   const subtitle =
     reason === "trial"
       ? "Seu período de teste gratuito terminou. Continue sua preparação sem limites!"
       : "Você atingiu o limite gratuito. Libere acesso total para continuar estudando!";
+
+  function handleRedeem() {
+    const trimmed = code.trim().toUpperCase();
+    if (!trimmed) {
+      setFeedback({ type: "error", message: "Informe um código de cupom." });
+      return;
+    }
+    setFeedback(null);
+    redeemCoupon.mutate(
+      { data: { code: trimmed } },
+      {
+        onSuccess: (res) => {
+          if (res.status === "granted") {
+            setFeedback({ type: "success", message: res.message || "Acesso Premium liberado!" });
+            queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+            setCode("");
+            setTimeout(() => onClose(), 1200);
+          } else if (res.status === "use_on_checkout") {
+            setFeedback({ type: "info", message: res.message || "Use este cupom no checkout para obter o desconto." });
+          } else {
+            setFeedback({ type: "error", message: res.message || "Cupom inválido." });
+          }
+        },
+        onError: () => setFeedback({ type: "error", message: "Não foi possível validar o cupom. Tente novamente." }),
+      },
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
@@ -84,6 +121,51 @@ export function PaywallModal({
               Quero ser Premium
             </a>
           </Button>
+
+          {showCoupon ? (
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <Input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleRedeem(); }}
+                  placeholder="Código do cupom"
+                  className="h-11 rounded-xl font-mono uppercase"
+                  data-testid="coupon-input"
+                />
+                <Button
+                  onClick={handleRedeem}
+                  disabled={redeemCoupon.isPending}
+                  className="h-11 rounded-xl shrink-0"
+                  data-testid="redeem-coupon"
+                >
+                  {redeemCoupon.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Aplicar"}
+                </Button>
+              </div>
+              {feedback && (
+                <p
+                  className={`text-xs ${
+                    feedback.type === "success"
+                      ? "text-green-600"
+                      : feedback.type === "info"
+                      ? "text-primary"
+                      : "text-destructive"
+                  }`}
+                >
+                  {feedback.message}
+                </p>
+              )}
+            </div>
+          ) : (
+            <button
+              onClick={() => setShowCoupon(true)}
+              className="flex w-full items-center justify-center gap-1.5 text-center text-xs font-medium text-primary hover:text-primary/80 transition-colors"
+              data-testid="show-coupon"
+            >
+              <Ticket className="h-3.5 w-3.5" />
+              Tenho um cupom
+            </button>
+          )}
 
           <button
             onClick={onClose}

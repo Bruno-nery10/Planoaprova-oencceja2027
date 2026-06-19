@@ -233,8 +233,6 @@ function ClerkQueryClientCacheInvalidator() {
   return null;
 }
 
-const FREE_TRIAL_MS = 20 * 60 * 1000;
-
 function PaywallProvider({ children }: { children: React.ReactNode }) {
   const { isSignedIn } = useUser();
   const { data: me } = useGetMe({
@@ -251,26 +249,34 @@ function PaywallProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // 20-minute free trial expiry (only for plan_type === "free")
+  // Proactive trial-expiry popup driven by the server-computed trialStatus.
   const planType = me?.planType;
-  const createdAt = me?.createdAt;
+  const trialStatus = me?.trialStatus;
+  const isLimited = trialStatus?.limited ?? false;
+  const isExpired = trialStatus?.expired ?? false;
+  const expiresAt = trialStatus?.expiresAt;
   useEffect(() => {
-    if (planType !== "free" || !createdAt) return;
-    const trialEnd = new Date(createdAt).getTime() + FREE_TRIAL_MS;
-    const remaining = trialEnd - Date.now();
+    if (!isLimited) return;
+    if (isExpired) {
+      emitPaywall("trial");
+      return;
+    }
+    if (!expiresAt) return;
+    const remaining = new Date(expiresAt).getTime() - Date.now();
     if (remaining <= 0) {
       emitPaywall("trial");
       return;
     }
     const timer = setTimeout(() => emitPaywall("trial"), remaining);
     return () => clearTimeout(timer);
-  }, [planType, createdAt]);
+  }, [isLimited, isExpired, expiresAt]);
 
-  // Auto-close the paywall once the user is no longer on the free plan
-  // (e.g. after the Wiapy webhook upgrades them to premium and getMe refetches).
+  // Auto-close the paywall once the user is no longer limited
+  // (e.g. after the Wiapy webhook or coupon redeem upgrades them to premium and getMe refetches).
   useEffect(() => {
     if (planType && planType !== "free") setOpen(false);
-  }, [planType]);
+    else if (trialStatus && !trialStatus.limited) setOpen(false);
+  }, [planType, trialStatus]);
 
   return (
     <>
