@@ -107,7 +107,7 @@ export function PaywallModal({
             </div>
             <div className="mt-1.5 flex items-center justify-center gap-2">
               <span className="text-lg text-muted-foreground line-through">R$ 97</span>
-              <span className="text-4xl font-extrabold text-foreground">R$ 47</span>
+              <span className="text-4xl font-extrabold text-foreground">R$ 19,99</span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">Acesso completo à plataforma</p>
           </div>
