@@ -1,0 +1,110 @@
+CORREÇÃO DE ERROS CRÍTICOS DA PLATAFORMA
+
+IMPORTANTE:
+
+NÃO recriar a plataforma.
+
+NÃO alterar o layout atual.
+
+NÃO remover funcionalidades existentes.
+
+NÃO modificar simulados, ranking, dashboard, professores IA, salas de estudo, sistema de gamificação ou qualquer outra funcionalidade já implementada.
+
+O objetivo desta atualização é APENAS corrigir erros que estão impedindo o funcionamento correto da plataforma.
+
+────────────────────────────
+
+ERRO 1 — INTEGRAÇÃO OPENAI
+
+Foi realizado o carregamento de créditos na OpenAI, porém o sistema continua apresentando erro nas funcionalidades que dependem da API.
+
+Verificar e corrigir:
+
+* Conexão com a API da OpenAI.
+* Validação da chave da API.
+* Variáveis de ambiente.
+* Requisições para os Professores IA.
+* Tratamento de erros da API.
+* Logs de erro no backend.
+* Limites de requisição.
+* Retorno das respostas da IA.
+
+Objetivo:
+
+Garantir que todos os Professores IA funcionem normalmente e respondam sem falhas.
+
+────────────────────────────
+
+ERRO 2 — LOOP INFINITO NO CADASTRO COM GOOGLE
+
+Existe um erro crítico no fluxo de onboarding.
+
+Passo a passo do problema:
+
+1. Usuário faz login com Google.
+2. Aceita os termos.
+3. Sistema solicita o nome.
+4. Sistema solicita a escolha do ensino:
+
+   * Ensino Fundamental
+   * Ensino Médio
+5. Usuário seleciona uma opção.
+6. O sistema retorna novamente para a tela de nome.
+7. O processo entra em loop infinito.
+8. O usuário nunca consegue acessar a plataforma.
+
+────────────────────────────
+
+CORREÇÃO NECESSÁRIA
+
+Após o usuário:
+
+* Fazer login com Google;
+* Aceitar os termos;
+* Informar o nome;
+* Escolher o Ensino Fundamental ou Ensino Médio;
+
+O sistema deve:
+
+✅ Salvar essas informações no banco de dados.
+
+✅ Marcar o onboarding como concluído.
+
+✅ Registrar corretamente o nível de ensino selecionado.
+
+✅ Redirecionar o usuário diretamente para a Dashboard da plataforma.
+
+✅ Nunca exibir novamente as telas de onboarding para o mesmo usuário.
+
+────────────────────────────
+
+VALIDAÇÕES IMPORTANTES
+
+Verificar:
+
+* Persistência dos dados do usuário.
+* Sessão autenticada após login.
+* Salvamento do nome.
+* Salvamento do ensino escolhido.
+* Campo onboarding_completed.
+* Campo education_level.
+* Redirecionamentos após login.
+* Middleware de autenticação.
+* Regras de acesso à Dashboard.
+
+────────────────────────────
+
+RESULTADO ESPERADO
+
+O fluxo correto deve ser:
+
+Login Google
+→ Aceitar Termos
+→ Informar Nome
+→ Escolher Ensino
+→ Salvar Dados
+→ Entrar na Dashboard
+
+Sem loops, sem redirecionamentos incorretos e sem perda de dados.
+
+Ao finalizar a correção, realizar testes completos para confirmar que um novo usuário consegue criar a conta e acessar a plataforma normalmente.

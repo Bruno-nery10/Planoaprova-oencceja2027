@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { requireAuth, getAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
+import { requireApiAuth } from "../middlewares/requireApiAuth";
 import { db } from "@workspace/db";
 import { userAnswersTable, usersTable, roomsTable, questionsTable, simulationsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
@@ -19,7 +20,7 @@ const MOTIVATIONAL_PHRASES = [
 ];
 
 // GET /api/dashboard/stats
-router.get("/dashboard/stats", requireAuth(), async (req, res) => {
+router.get("/dashboard/stats", requireApiAuth, async (req, res) => {
   const clerkId = getAuth(req).userId!;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
@@ -66,7 +67,7 @@ router.get("/dashboard/stats", requireAuth(), async (req, res) => {
 });
 
 // GET /api/dashboard/approval-map
-router.get("/dashboard/approval-map", requireAuth(), async (req, res) => {
+router.get("/dashboard/approval-map", requireApiAuth, async (req, res) => {
   const clerkId = getAuth(req).userId!;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });

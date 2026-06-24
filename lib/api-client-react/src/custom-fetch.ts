@@ -345,7 +345,10 @@ export async function customFetch<T = unknown>(
     headers.set("content-type", "application/json");
   }
 
-  if (responseType === "json" && !headers.has("accept")) {
+  if (
+    (responseType === "json" || responseType === "auto") &&
+    !headers.has("accept")
+  ) {
     headers.set("accept", DEFAULT_JSON_ACCEPT);
   }
 
@@ -365,6 +368,26 @@ export async function customFetch<T = unknown>(
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);
     throw new ApiError(response, errorData, requestInfo);
+  }
+
+  // Defense against auth/handshake redirects: this JSON API never returns an
+  // HTML document on success. If the browser transparently followed a redirect
+  // (e.g. a Clerk auth 302 to the SPA shell) and the final response is not
+  // JSON, surface it as an error instead of returning the HTML body — otherwise
+  // it would be cached as typed data (e.g. the user profile) and corrupt state.
+  if (
+    (responseType === "json" || responseType === "auto") &&
+    response.redirected &&
+    !hasNoBody(response, method) &&
+    !isJsonMediaType(getMediaType(response.headers))
+  ) {
+    const raw = await response.text();
+    throw new ResponseParseError(
+      response,
+      raw,
+      new Error("API request was redirected to a non-JSON response"),
+      requestInfo,
+    );
   }
 
   return (await parseSuccessBody(response, responseType, requestInfo)) as T;

@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { requireAuth, getAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
+import { requireApiAuth } from "../middlewares/requireApiAuth";
 import { db } from "@workspace/db";
 import { essaysTable, essayThemesTable, usersTable, achievementsTable, userAchievementsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
@@ -147,7 +148,7 @@ function fallbackCorrection(text: string): CorrectionResult {
 }
 
 // GET /api/essays
-router.get("/essays", requireAuth(), async (req, res) => {
+router.get("/essays", requireApiAuth, async (req, res) => {
   const clerkId = getAuth(req).userId!;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
@@ -172,7 +173,7 @@ router.get("/essays", requireAuth(), async (req, res) => {
 });
 
 // POST /api/essays
-router.post("/essays", requireAuth(), async (req, res) => {
+router.post("/essays", requireApiAuth, async (req, res) => {
   const parsed = CreateEssayBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
 
@@ -215,7 +216,7 @@ router.post("/essays", requireAuth(), async (req, res) => {
 });
 
 // GET /api/essays/:id
-router.get("/essays/:id", requireAuth(), async (req, res) => {
+router.get("/essays/:id", requireApiAuth, async (req, res) => {
   const id = parseInt(req.params["id"] as string);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
 
@@ -247,7 +248,7 @@ router.get("/essays/:id", requireAuth(), async (req, res) => {
 });
 
 // POST /api/essays/:id/correct
-router.post("/essays/:id/correct", requireAuth(), async (req, res) => {
+router.post("/essays/:id/correct", requireApiAuth, async (req, res) => {
   const id = parseInt(req.params["id"] as string);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
 
@@ -284,7 +285,7 @@ router.post("/essays/:id/correct", requireAuth(), async (req, res) => {
 });
 
 // GET /api/essay-themes
-router.get("/essay-themes", requireAuth(), async (req, res) => {
+router.get("/essay-themes", requireApiAuth, async (req, res) => {
   const themes = await db.select().from(essayThemesTable);
   return res.json(themes);
 });

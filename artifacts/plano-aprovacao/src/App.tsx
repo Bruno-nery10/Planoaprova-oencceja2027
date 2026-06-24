@@ -219,6 +219,12 @@ function ClerkQueryClientCacheInvalidator() {
   useEffect(() => {
     const unsubscribe = addListener(({ user }) => {
       const userId = user?.id ?? null;
+      // Only reset cached data when the authenticated user genuinely changes
+      // from one real account to a different one. Clerk can momentarily emit a
+      // null user during token refresh/handshake (common under dev-key rate
+      // limiting); clearing on those transient null↔same-id transitions would
+      // wipe the just-written profile mid-onboarding and cause a redirect loop.
+      if (!userId) return;
       if (
         prevUserIdRef.current !== undefined &&
         prevUserIdRef.current !== userId

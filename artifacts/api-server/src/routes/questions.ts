@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { requireAuth, getAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
+import { requireApiAuth } from "../middlewares/requireApiAuth";
 import { db } from "@workspace/db";
 import { questionsTable, userAnswersTable, usersTable, achievementsTable, userAchievementsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
@@ -32,7 +33,7 @@ async function checkAndUnlockQuestionAchievements(userId: number, totalAnswers: 
 }
 
 // POST /api/questions/:id/answer
-router.post("/questions/:id/answer", requireAuth(), async (req, res) => {
+router.post("/questions/:id/answer", requireApiAuth, async (req, res) => {
   const id = parseInt(req.params["id"] as string);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
 

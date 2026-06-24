@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { requireAuth, getAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
+import { requireApiAuth } from "../middlewares/requireApiAuth";
 import { db } from "@workspace/db";
 import { dailyChallengesTable, dailyChallengeCompletionsTable, usersTable, questionsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
@@ -9,7 +10,7 @@ import { computeUserStreaks, unlockStreakAchievements } from "../utils/streakUti
 const router = Router();
 
 // GET /api/daily-challenge
-router.get("/daily-challenge", requireAuth(), async (req, res) => {
+router.get("/daily-challenge", requireApiAuth, async (req, res) => {
   const clerkId = getAuth(req).userId!;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
@@ -51,7 +52,7 @@ router.get("/daily-challenge", requireAuth(), async (req, res) => {
 });
 
 // POST /api/daily-challenge/answer
-router.post("/daily-challenge/answer", requireAuth(), async (req, res) => {
+router.post("/daily-challenge/answer", requireApiAuth, async (req, res) => {
   const parsed = AnswerDailyChallengeBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
 

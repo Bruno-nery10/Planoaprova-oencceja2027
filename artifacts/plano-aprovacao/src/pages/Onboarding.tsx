@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useSetLevel, useGetMe, useUpdateMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -20,6 +20,23 @@ export default function Onboarding() {
 
   const showNameStep = needsName(me?.name);
   const [step, setStep] = useState<"name" | "level">(showNameStep ? "name" : "level");
+
+  // Keep onboarding in sync with the authoritative profile and never regress:
+  // - If the level is already set, onboarding is complete → go to dashboard.
+  //   (This also rescues a user who got bounced here while already onboarded.)
+  // - If a valid name arrives while still on the name step, advance to level.
+  // We never move back to the name step once a valid name exists, which is what
+  // previously caused the loop when the profile briefly looked empty.
+  useEffect(() => {
+    if (!me) return;
+    if (me.level) {
+      setLocation("/dashboard");
+      return;
+    }
+    if (step === "name" && !needsName(me.name)) {
+      setStep("level");
+    }
+  }, [me, step, setLocation]);
 
   const [nameInput, setNameInput] = useState("");
   const [nameError, setNameError] = useState("");

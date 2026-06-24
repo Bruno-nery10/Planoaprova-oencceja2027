@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { requireAuth, getAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
+import { requireApiAuth } from "../middlewares/requireApiAuth";
 import { db } from "@workspace/db";
 import { simulationsTable, questionsTable, usersTable, roomsTable, achievementsTable, userAchievementsTable, userAnswersTable } from "@workspace/db";
 import { eq, and, inArray, count, sql } from "drizzle-orm";
@@ -56,7 +57,7 @@ function buildInterleavedSelection(
 }
 
 // GET /api/simulations
-router.get("/simulations", requireAuth(), async (req, res) => {
+router.get("/simulations", requireApiAuth, async (req, res) => {
   const clerkId = getAuth(req).userId!;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
@@ -74,7 +75,7 @@ router.get("/simulations", requireAuth(), async (req, res) => {
 });
 
 // POST /api/simulations
-router.post("/simulations", requireAuth(), async (req, res) => {
+router.post("/simulations", requireApiAuth, async (req, res) => {
   const parsed = CreateSimulationBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
 
@@ -169,7 +170,7 @@ router.post("/simulations", requireAuth(), async (req, res) => {
 });
 
 // GET /api/simulations/:id
-router.get("/simulations/:id", requireAuth(), async (req, res) => {
+router.get("/simulations/:id", requireApiAuth, async (req, res) => {
   const id = parseInt(req.params["id"] as string);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
 
@@ -207,7 +208,7 @@ router.get("/simulations/:id", requireAuth(), async (req, res) => {
 });
 
 // GET /api/simulations/:id/answers  — gabarito comentado
-router.get("/simulations/:id/answers", requireAuth(), async (req, res) => {
+router.get("/simulations/:id/answers", requireApiAuth, async (req, res) => {
   const id = parseInt(req.params["id"] as string);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
 
@@ -253,7 +254,7 @@ router.get("/simulations/:id/answers", requireAuth(), async (req, res) => {
 });
 
 // POST /api/simulations/:id/submit
-router.post("/simulations/:id/submit", requireAuth(), async (req, res) => {
+router.post("/simulations/:id/submit", requireApiAuth, async (req, res) => {
   const id = parseInt(req.params["id"] as string);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
 

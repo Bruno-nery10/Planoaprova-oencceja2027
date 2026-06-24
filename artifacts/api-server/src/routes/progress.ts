@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { requireAuth, getAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
+import { requireApiAuth } from "../middlewares/requireApiAuth";
 import { db } from "@workspace/db";
 import { userAnswersTable, usersTable, roomsTable, questionsTable, simulationsTable } from "@workspace/db";
 import { eq, and, count, sql } from "drizzle-orm";
@@ -7,7 +8,7 @@ import { eq, and, count, sql } from "drizzle-orm";
 const router = Router();
 
 // GET /api/progress
-router.get("/progress", requireAuth(), async (req, res) => {
+router.get("/progress", requireApiAuth, async (req, res) => {
   const clerkId = getAuth(req).userId!;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
@@ -35,7 +36,7 @@ router.get("/progress", requireAuth(), async (req, res) => {
 });
 
 // GET /api/progress/rooms
-router.get("/progress/rooms", requireAuth(), async (req, res) => {
+router.get("/progress/rooms", requireApiAuth, async (req, res) => {
   const clerkId = getAuth(req).userId!;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
@@ -74,7 +75,7 @@ router.get("/progress/rooms", requireAuth(), async (req, res) => {
 });
 
 // GET /api/progress/weekly
-router.get("/progress/weekly", requireAuth(), async (req, res) => {
+router.get("/progress/weekly", requireApiAuth, async (req, res) => {
   const clerkId = getAuth(req).userId!;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
@@ -103,7 +104,7 @@ router.get("/progress/weekly", requireAuth(), async (req, res) => {
 });
 
 // GET /api/progress/study-plan — personalized weekly study plan
-router.get("/progress/study-plan", requireAuth(), async (req, res) => {
+router.get("/progress/study-plan", requireApiAuth, async (req, res) => {
   const clerkId = getAuth(req).userId!;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });

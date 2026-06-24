@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { requireAuth, getAuth, clerkClient } from "@clerk/express";
+import { getAuth, clerkClient } from "@clerk/express";
+import { requireApiAuth } from "../middlewares/requireApiAuth";
 import { db } from "@workspace/db";
 import { usersTable, accessGrantsTable } from "@workspace/db";
 import { eq, and, isNull, sql } from "drizzle-orm";
@@ -46,7 +47,7 @@ async function consumeAccessGrant(user: UserRow): Promise<UserRow> {
 }
 
 // GET /api/users/me
-router.get("/users/me", requireAuth(), async (req, res) => {
+router.get("/users/me", requireApiAuth, async (req, res) => {
   const auth = getAuth(req);
   const clerkId = auth.userId!;
 
@@ -97,7 +98,7 @@ router.get("/users/me", requireAuth(), async (req, res) => {
 });
 
 // PUT /api/users/me
-router.put("/users/me", requireAuth(), async (req, res) => {
+router.put("/users/me", requireApiAuth, async (req, res) => {
   const parsed = UpdateMeBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
 
@@ -115,7 +116,7 @@ router.put("/users/me", requireAuth(), async (req, res) => {
 });
 
 // POST /api/users/me/level
-router.post("/users/me/level", requireAuth(), async (req, res) => {
+router.post("/users/me/level", requireApiAuth, async (req, res) => {
   const parsed = SetLevelBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
 

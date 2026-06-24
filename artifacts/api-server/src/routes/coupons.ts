@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { requireAuth, getAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
+import { requireApiAuth } from "../middlewares/requireApiAuth";
 import { db } from "@workspace/db";
 import { couponsTable, couponRedemptionsTable, usersTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
@@ -42,7 +43,7 @@ function isCouponUsable(c: CouponRow): boolean {
 // 100%-off coupons grant premium instantly. Partial coupons are applied on the
 // Wiapy checkout page, so we just tell the client to use it there.
 // POST /api/coupons/redeem
-router.post("/coupons/redeem", requireAuth(), async (req, res) => {
+router.post("/coupons/redeem", requireApiAuth, async (req, res) => {
   const parsed = RedeemCouponBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
 

@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { requireAuth, getAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
+import { requireApiAuth } from "../middlewares/requireApiAuth";
 import { db } from "@workspace/db";
 import { roomsTable, questionsTable, studyContentTable, userAnswersTable, usersTable } from "@workspace/db";
 import { eq, and, inArray } from "drizzle-orm";
@@ -7,7 +8,7 @@ import { eq, and, inArray } from "drizzle-orm";
 const router = Router();
 
 // GET /api/rooms
-router.get("/rooms", requireAuth(), async (req, res) => {
+router.get("/rooms", requireApiAuth, async (req, res) => {
   const level = req.query.level as string | undefined;
 
   const query = level
@@ -54,7 +55,7 @@ router.get("/rooms", requireAuth(), async (req, res) => {
 });
 
 // GET /api/rooms/:id
-router.get("/rooms/:id", requireAuth(), async (req, res) => {
+router.get("/rooms/:id", requireApiAuth, async (req, res) => {
   const id = parseInt(req.params["id"] as string);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
 
@@ -76,7 +77,7 @@ router.get("/rooms/:id", requireAuth(), async (req, res) => {
 });
 
 // GET /api/rooms/:id/content
-router.get("/rooms/:id/content", requireAuth(), async (req, res) => {
+router.get("/rooms/:id/content", requireApiAuth, async (req, res) => {
   const id = parseInt(req.params["id"] as string);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
 
@@ -85,7 +86,7 @@ router.get("/rooms/:id/content", requireAuth(), async (req, res) => {
 });
 
 // GET /api/rooms/:id/questions
-router.get("/rooms/:id/questions", requireAuth(), async (req, res) => {
+router.get("/rooms/:id/questions", requireApiAuth, async (req, res) => {
   const id = parseInt(req.params["id"] as string);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
 

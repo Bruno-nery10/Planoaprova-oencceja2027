@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { requireAuth, getAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
+import { requireApiAuth } from "../middlewares/requireApiAuth";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db";
 import { eq, desc, sql, gt, inArray } from "drizzle-orm";
@@ -14,7 +15,7 @@ const router = Router();
  */
 
 // GET /api/ranking
-router.get("/ranking", requireAuth(), async (req, res) => {
+router.get("/ranking", requireApiAuth, async (req, res) => {
   const clerkId = getAuth(req).userId!;
   const [currentUser] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!currentUser) return res.status(404).json({ error: "User not found" });

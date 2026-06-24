@@ -3,6 +3,7 @@
 - [Orval ID types](orval-id-types.md) — generated hooks use `number` IDs; always parse string route params before passing to hooks
 - [Essay correction JSONB](essay-correction-jsonb.md) — `correction` is JSONB not in the generated Essay TS type; access via `(essay as any).correction`
 - [Protected route auth pattern](protected-route-auth.md) — ProtectedRoute must use useUser() from Clerk first; calling only useGetMe() causes a redirect loop on API errors
+- [Clerk API 401 vs 302 loop](clerk-api-redirect-loop.md) — API routes must return 401 via a getAuth guard, never requireAuth() 302; else fetch caches the SPA HTML as the profile → onboarding loop
 - [plan_type legacy backfill](plan-type-backfill.md) — adding NOT NULL DEFAULT 'free' silently gates existing users; backfill pre-launch users to 'legacy' via guarded admin endpoint (executeSql prod is read-only)
 - [Webhook idempotency NULL keys](webhook-idempotency-null.md) — Postgres unique indexes don't dedupe NULLs; webhook idempotency keys must never be NULL — derive a stable payload hash fallback
 - [Never-gate-legacy invariant](never-gate-legacy.md) — the "legacy/premium never gated" rule must be enforced at the server action layer, not just hidden in the admin UI
