@@ -3,8 +3,8 @@ import { getAuth } from "@clerk/express";
 import { requireApiAuth } from "../middlewares/requireApiAuth";
 import { db } from "@workspace/db";
 import { essaysTable, essayThemesTable, usersTable, achievementsTable, userAchievementsTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
-import { CreateEssayBody } from "@workspace/api-zod";
+import { eq, and, ne } from "drizzle-orm";
+import { CreateEssayBody, SaveEssayDraftBody } from "@workspace/api-zod";
 import OpenAI from "openai";
 
 const router = Router();
@@ -158,7 +158,7 @@ router.get("/essays", requireApiAuth, async (req, res) => {
     theme: essayThemesTable,
   }).from(essaysTable)
     .leftJoin(essayThemesTable, eq(essaysTable.themeId, essayThemesTable.id))
-    .where(eq(essaysTable.userId, user.id));
+    .where(and(eq(essaysTable.userId, user.id), ne(essaysTable.status, "draft")));
 
   return res.json(essays.map(({ essay, theme }) => ({
     id: essay.id,
@@ -186,13 +186,31 @@ router.post("/essays", requireApiAuth, async (req, res) => {
 
   const wordCount = parsed.data.text.trim().split(/\s+/).filter(Boolean).length;
 
-  const [essay] = await db.insert(essaysTable).values({
-    userId: user.id,
-    themeId: parsed.data.themeId,
-    text: parsed.data.text,
-    wordCount,
-    status: "pending",
-  }).returning();
+  // Promote an existing draft for this theme instead of creating a duplicate row.
+  const [existingDraft] = await db.select().from(essaysTable)
+    .where(and(
+      eq(essaysTable.userId, user.id),
+      eq(essaysTable.themeId, parsed.data.themeId),
+      eq(essaysTable.status, "draft"),
+    )).limit(1);
+
+  let essay: typeof essaysTable.$inferSelect;
+  if (existingDraft) {
+    const [updated] = await db.update(essaysTable)
+      .set({ text: parsed.data.text, wordCount, status: "pending", updatedAt: new Date() })
+      .where(eq(essaysTable.id, existingDraft.id))
+      .returning();
+    essay = updated!;
+  } else {
+    const [inserted] = await db.insert(essaysTable).values({
+      userId: user.id,
+      themeId: parsed.data.themeId,
+      text: parsed.data.text,
+      wordCount,
+      status: "pending",
+    }).returning();
+    essay = inserted!;
+  }
 
   const [ach] = await db.select().from(achievementsTable).where(eq(achievementsTable.condition, "first_essay")).limit(1);
   if (ach) {
@@ -212,6 +230,98 @@ router.post("/essays", requireApiAuth, async (req, res) => {
     status: essay.status,
     score: essay.score,
     createdAt: essay.createdAt,
+  });
+});
+
+// GET /api/essays/draft?themeId=  — current draft for a theme (registered before /:id)
+router.get("/essays/draft", requireApiAuth, async (req, res) => {
+  const themeId = parseInt(String(req.query["themeId"]), 10);
+  if (isNaN(themeId)) return res.status(400).json({ error: "Invalid themeId" });
+
+  const clerkId = getAuth(req).userId!;
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
+  if (!user) return res.status(404).json({ error: "User not found" });
+
+  const [draft] = await db.select().from(essaysTable)
+    .where(and(
+      eq(essaysTable.userId, user.id),
+      eq(essaysTable.themeId, themeId),
+      eq(essaysTable.status, "draft"),
+    )).limit(1);
+
+  if (!draft) return res.json(null);
+
+  return res.json({
+    id: draft.id,
+    themeId: draft.themeId,
+    text: draft.text,
+    wordCount: draft.wordCount,
+    status: draft.status,
+    updatedAt: draft.updatedAt,
+  });
+});
+
+// PUT /api/essays/draft  — upsert the draft for a theme (one draft per user+theme)
+router.put("/essays/draft", requireApiAuth, async (req, res) => {
+  const parsed = SaveEssayDraftBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
+
+  const clerkId = getAuth(req).userId!;
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
+  if (!user) return res.status(404).json({ error: "User not found" });
+
+  const [theme] = await db.select().from(essayThemesTable).where(eq(essayThemesTable.id, parsed.data.themeId)).limit(1);
+  if (!theme) return res.status(404).json({ error: "Theme not found" });
+
+  const wordCount = parsed.data.text.trim().split(/\s+/).filter(Boolean).length;
+  const now = new Date();
+
+  const findDraft = () => db.select().from(essaysTable)
+    .where(and(
+      eq(essaysTable.userId, user.id),
+      eq(essaysTable.themeId, parsed.data.themeId),
+      eq(essaysTable.status, "draft"),
+    )).limit(1);
+
+  const [existing] = await findDraft();
+
+  let draft: typeof essaysTable.$inferSelect;
+  if (existing) {
+    const [updated] = await db.update(essaysTable)
+      .set({ text: parsed.data.text, wordCount, updatedAt: now })
+      .where(eq(essaysTable.id, existing.id))
+      .returning();
+    draft = updated!;
+  } else {
+    try {
+      const [inserted] = await db.insert(essaysTable).values({
+        userId: user.id,
+        themeId: parsed.data.themeId,
+        text: parsed.data.text,
+        wordCount,
+        status: "draft",
+        updatedAt: now,
+      }).returning();
+      draft = inserted!;
+    } catch (err: unknown) {
+      // Concurrent autosave won the insert race (partial unique index): fall back to update.
+      if ((err as { code?: string })?.code !== "23505") throw err;
+      const [raced] = await findDraft();
+      const [updated] = await db.update(essaysTable)
+        .set({ text: parsed.data.text, wordCount, updatedAt: now })
+        .where(eq(essaysTable.id, raced!.id))
+        .returning();
+      draft = updated!;
+    }
+  }
+
+  return res.json({
+    id: draft.id,
+    themeId: draft.themeId,
+    text: draft.text,
+    wordCount: draft.wordCount,
+    status: draft.status,
+    updatedAt: draft.updatedAt,
   });
 });
 
@@ -266,6 +376,7 @@ router.post("/essays/:id/correct", requireApiAuth, async (req, res) => {
   if (!result) return res.status(404).json({ error: "Essay not found" });
 
   const { essay, theme } = result;
+  if (essay.status === "draft") return res.status(400).json({ error: "Cannot correct a draft" });
 
   let correction: CorrectionResult;
   try {

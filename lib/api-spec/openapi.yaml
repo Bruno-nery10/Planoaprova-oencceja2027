@@ -425,6 +425,44 @@ paths:
               schema:
                 $ref: "#/components/schemas/EssayCorrection"
 
+  /essays/draft:
+    get:
+      operationId: getEssayDraft
+      tags: [essays]
+      summary: Get the current draft for a theme
+      parameters:
+        - name: themeId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Draft or null
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/EssayDraft"
+                  - type: "null"
+    put:
+      operationId: saveEssayDraft
+      tags: [essays]
+      summary: Create or update the draft for a theme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EssayDraftInput"
+      responses:
+        "200":
+          description: Saved draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EssayDraft"
+
   /essay-themes:
     get:
       operationId: listEssayThemes
@@ -1161,6 +1199,8 @@ components:
           type: integer
         level:
           type: string
+        subject:
+          type: ["string", "null"]
         status:
           type: string
         score:
@@ -1180,6 +1220,8 @@ components:
           type: integer
         level:
           type: string
+        subject:
+          type: ["string", "null"]
         status:
           type: string
         score:
@@ -1348,6 +1390,32 @@ components:
         score:
           type: ["number", "null"]
         createdAt:
+          type: string
+
+    EssayDraftInput:
+      type: object
+      required: [themeId, text]
+      properties:
+        themeId:
+          type: integer
+        text:
+          type: string
+
+    EssayDraft:
+      type: object
+      required: [id, themeId, text, wordCount, status, updatedAt]
+      properties:
+        id:
+          type: integer
+        themeId:
+          type: integer
+        text:
+          type: string
+        wordCount:
+          type: integer
+        status:
+          type: string
+        updatedAt:
           type: string
 
     EssayCorrection:

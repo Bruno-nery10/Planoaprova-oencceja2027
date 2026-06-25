@@ -161,6 +161,8 @@ export interface SimulationInput {
 export interface Simulation {
   id: number;
   level: string;
+  /** @nullable */
+  subject?: string | null;
   status: string;
   /** @nullable */
   score?: number | null;
@@ -173,6 +175,8 @@ export interface Simulation {
 export interface SimulationDetail {
   id: number;
   level: string;
+  /** @nullable */
+  subject?: string | null;
   status: string;
   /** @nullable */
   score?: number | null;
@@ -264,6 +268,20 @@ export interface Essay {
   /** @nullable */
   score?: number | null;
   createdAt: string;
+}
+
+export interface EssayDraftInput {
+  themeId: number;
+  text: string;
+}
+
+export interface EssayDraft {
+  id: number;
+  themeId: number;
+  text: string;
+  wordCount: number;
+  status: string;
+  updatedAt: string;
 }
 
 export interface EssayCorrection {
@@ -723,6 +741,10 @@ export const ListRoomsLevel = {
   EF: 'EF',
   EM: 'EM',
 } as const;
+
+export type GetEssayDraftParams = {
+themeId: number;
+};
 
 export type ListAdminUsersParams = {
 filter?: ListAdminUsersFilter;

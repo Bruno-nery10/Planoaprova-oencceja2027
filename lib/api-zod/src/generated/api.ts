@@ -283,6 +283,7 @@ export const AnswerQuestionResponse = zod.object({
 export const ListSimulationsResponseItem = zod.object({
   "id": zod.number(),
   "level": zod.string(),
+  "subject": zod.string().nullish(),
   "status": zod.string(),
   "score": zod.number().nullish(),
   "correctCount": zod.number().nullish(),
@@ -312,6 +313,7 @@ export const GetSimulationParams = zod.object({
 export const GetSimulationResponse = zod.object({
   "id": zod.number(),
   "level": zod.string(),
+  "subject": zod.string().nullish(),
   "status": zod.string(),
   "score": zod.number().nullish(),
   "correctCount": zod.number().nullish(),
@@ -446,6 +448,41 @@ export const CorrectEssayResponse = zod.object({
   "errors": zod.array(zod.string()),
   "positives": zod.array(zod.string()),
   "improved": zod.string()
+})
+
+
+/**
+ * @summary Get the current draft for a theme
+ */
+export const GetEssayDraftQueryParams = zod.object({
+  "themeId": zod.coerce.number()
+})
+
+export const GetEssayDraftResponse = zod.union([zod.object({
+  "id": zod.number(),
+  "themeId": zod.number(),
+  "text": zod.string(),
+  "wordCount": zod.number(),
+  "status": zod.string(),
+  "updatedAt": zod.string()
+}),zod.null()])
+
+
+/**
+ * @summary Create or update the draft for a theme
+ */
+export const SaveEssayDraftBody = zod.object({
+  "themeId": zod.number(),
+  "text": zod.string()
+})
+
+export const SaveEssayDraftResponse = zod.object({
+  "id": zod.number(),
+  "themeId": zod.number(),
+  "text": zod.string(),
+  "wordCount": zod.number(),
+  "status": zod.string(),
+  "updatedAt": zod.string()
 })
 
 

@@ -44,9 +44,12 @@ import type {
   DeleteCoupon200,
   Essay,
   EssayCorrection,
+  EssayDraft,
+  EssayDraftInput,
   EssayInput,
   EssayTheme,
   EssayThemeInput,
+  GetEssayDraftParams,
   GetMissionHistory200,
   GetMissionHistoryParams,
   HealthStatus,
@@ -1660,6 +1663,161 @@ export const useCorrectEssay = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCorrectEssayMutationOptions(options));
+    }
+
+export const getGetEssayDraftUrl = (params: GetEssayDraftParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/essays/draft?${stringifiedParams}` : `/api/essays/draft`
+}
+
+/**
+ * @summary Get the current draft for a theme
+ */
+export const getEssayDraft = async (params: GetEssayDraftParams, options?: RequestInit): Promise<EssayDraft | null> => {
+
+  return customFetch<EssayDraft | null>(getGetEssayDraftUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetEssayDraftQueryKey = (params?: GetEssayDraftParams,) => {
+    return [
+    `/api/essays/draft`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetEssayDraftQueryOptions = <TData = Awaited<ReturnType<typeof getEssayDraft>>, TError = ErrorType<unknown>>(params: GetEssayDraftParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getEssayDraft>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEssayDraftQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEssayDraft>>> = ({ signal }) => getEssayDraft(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEssayDraft>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetEssayDraftQueryResult = NonNullable<Awaited<ReturnType<typeof getEssayDraft>>>
+export type GetEssayDraftQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the current draft for a theme
+ */
+
+export function useGetEssayDraft<TData = Awaited<ReturnType<typeof getEssayDraft>>, TError = ErrorType<unknown>>(
+ params: GetEssayDraftParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getEssayDraft>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetEssayDraftQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSaveEssayDraftUrl = () => {
+
+
+
+
+  return `/api/essays/draft`
+}
+
+/**
+ * @summary Create or update the draft for a theme
+ */
+export const saveEssayDraft = async (essayDraftInput: EssayDraftInput, options?: RequestInit): Promise<EssayDraft> => {
+
+  return customFetch<EssayDraft>(getSaveEssayDraftUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      essayDraftInput,)
+  }
+);}
+
+
+
+
+export const getSaveEssayDraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveEssayDraft>>, TError,{data: BodyType<EssayDraftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveEssayDraft>>, TError,{data: BodyType<EssayDraftInput>}, TContext> => {
+
+const mutationKey = ['saveEssayDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveEssayDraft>>, {data: BodyType<EssayDraftInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveEssayDraft(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveEssayDraftMutationResult = NonNullable<Awaited<ReturnType<typeof saveEssayDraft>>>
+    export type SaveEssayDraftMutationBody = BodyType<EssayDraftInput>
+    export type SaveEssayDraftMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create or update the draft for a theme
+ */
+export const useSaveEssayDraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveEssayDraft>>, TError,{data: BodyType<EssayDraftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveEssayDraft>>,
+        TError,
+        {data: BodyType<EssayDraftInput>},
+        TContext
+      > => {
+      return useMutation(getSaveEssayDraftMutationOptions(options));
     }
 
 export const getListEssayThemesUrl = () => {

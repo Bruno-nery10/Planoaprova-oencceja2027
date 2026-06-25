@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { useListSimulations, useCreateSimulation, useGetMe } from "@workspace/api-client-react";
+import { useListSimulations, useCreateSimulation, useGetMe, useListRooms } from "@workspace/api-client-react";
 
 function SimCard({ sim }: { sim: any }) {
   return (
@@ -34,6 +34,11 @@ function SimCard({ sim }: { sim: any }) {
               <Badge variant="outline" className="text-[10px]">
                 {sim.status === "completed" ? "Concluído" : "Pendente"}
               </Badge>
+              {sim.subject && (
+                <Badge variant="secondary" className="text-[10px]" data-testid={`sim-subject-${sim.id}`}>
+                  {sim.subject}
+                </Badge>
+              )}
             </div>
           </div>
         </CardContent>
@@ -50,10 +55,14 @@ export default function Simulations() {
   const [open, setOpen] = useState(false);
   const [level, setLevel] = useState<"EF" | "EM">(me?.level as "EF" | "EM" || "EF");
   const [count, setCount] = useState(20);
+  const [roomId, setRoomId] = useState<number | null>(null);
+  const { data: rooms } = useListRooms({ level });
 
   function handleCreate() {
+    const data: any = { level, questionCount: count };
+    if (roomId !== null) data.roomIds = [roomId];
     mutation.mutate(
-      { data: { level, questionCount: count } },
+      { data },
       {
         onSuccess: (data: any) => {
           setOpen(false);
@@ -100,7 +109,7 @@ export default function Simulations() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Novo Simulado</DialogTitle>
-            <DialogDescription>Escolha o nível e a quantidade de questões.</DialogDescription>
+            <DialogDescription>Escolha o nível, a matéria e a quantidade de questões.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
@@ -110,13 +119,40 @@ export default function Simulations() {
                   <button
                     key={l}
                     data-testid={`level-${l}`}
-                    onClick={() => setLevel(l as "EF" | "EM")}
+                    onClick={() => { setLevel(l as "EF" | "EM"); setRoomId(null); }}
                     className={`flex-1 py-3 rounded-xl border text-sm font-medium transition-all ${level === l ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}
                   >
                     {l === "EF" ? "Ensino Fundamental" : "Ensino Médio"}
                   </button>
                 ))}
               </div>
+            </div>
+            <div>
+              <Label className="mb-2 block">Matéria</Label>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="subject-all"
+                  onClick={() => setRoomId(null)}
+                  className={`px-3 py-2 rounded-xl border text-sm font-medium transition-all ${roomId === null ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}
+                >
+                  Todas as matérias
+                </button>
+                {(rooms as any[] | undefined)?.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    data-testid={`subject-${r.id}`}
+                    onClick={() => setRoomId(r.id)}
+                    className={`px-3 py-2 rounded-xl border text-sm font-medium transition-all ${roomId === r.id ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}
+                  >
+                    {r.name}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                {roomId === null ? "Simulado misto, como na prova real." : "Simulado focado em uma matéria."}
+              </p>
             </div>
             <div>
               <Label className="mb-2 block">Questões: {count}</Label>

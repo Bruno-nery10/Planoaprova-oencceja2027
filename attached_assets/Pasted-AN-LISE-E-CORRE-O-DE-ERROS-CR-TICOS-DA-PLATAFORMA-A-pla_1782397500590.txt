@@ -1,0 +1,64 @@
+ANÁLISE E CORREÇÃO DE ERROS CRÍTICOS DA PLATAFORMA
+
+A plataforma está apresentando falhas que comprometem diretamente a experiência do aluno e a confiabilidade do sistema. Quero que seja realizada uma análise completa do banco de questões, lógica de seleção de conteúdo, sistema de redação e fluxo geral da aplicação.
+
+ERRO 1 – QUESTÕES INCORRETAS NOS SIMULADOS
+
+Problema:
+Ao selecionar a matéria "Língua Portuguesa", o sistema está exibindo questões de Matemática e de outras disciplinas que não pertencem à matéria escolhida.
+
+Correções necessárias:
+
+* Revisar toda a lógica de filtragem das questões.
+* Garantir que cada questão possua uma disciplina corretamente vinculada no banco de dados.
+* Validar que o sistema carregue apenas questões da matéria selecionada pelo aluno.
+* Implementar verificações para impedir mistura de disciplinas.
+* Criar testes automáticos para validar que Português exiba apenas questões de Português, Matemática apenas Matemática, e assim sucessivamente.
+* Verificar possíveis problemas em cache, API, consultas SQL e relacionamentos do banco de dados.
+
+ERRO 2 – REDAÇÃO NÃO ESTÁ SALVANDO
+
+Problema:
+Durante a escrita da redação, o aluno pode ser desconectado, atualizar a página ou ocorrer algum erro, fazendo com que todo o texto seja perdido.
+
+Correções necessárias:
+
+* Implementar salvamento automático (Auto Save) a cada 5 segundos.
+* Salvar automaticamente após qualquer alteração relevante no texto.
+* Manter rascunhos armazenados no banco de dados.
+* Criar backup local utilizando Local Storage do navegador.
+* Ao retornar para a redação, o sistema deve restaurar automaticamente a última versão salva.
+* Exibir ao usuário mensagens como:
+
+  * "Salvando..."
+  * "Redação salva com sucesso"
+  * "Última atualização às XX:XX"
+
+ANÁLISE GERAL DA PLATAFORMA
+
+Quero uma auditoria completa do sistema para identificar:
+
+* Bugs ocultos.
+* Problemas de navegação.
+* Erros de autenticação.
+* Possíveis falhas de banco de dados.
+* Problemas de carregamento de páginas.
+* Erros em dispositivos móveis.
+* Falhas de segurança.
+* Problemas de desempenho.
+* Consultas desnecessárias ao banco.
+* Possíveis vazamentos de sessão.
+* Erros de sincronização entre frontend e backend.
+
+VALIDAÇÕES OBRIGATÓRIAS
+
+* Testar todos os simulados do Ensino Fundamental.
+* Testar todos os simulados do Ensino Médio.
+* Verificar se todas as questões estão vinculadas à disciplina correta.
+* Verificar se o progresso do aluno está sendo salvo corretamente.
+* Verificar se notas e estatísticas estão sendo calculadas corretamente.
+* Garantir que o sistema funcione sem perda de dados mesmo em caso de atualização da página, queda de internet ou fechamento do navegador.
+
+OBJETIVO FINAL
+
+Entregar uma plataforma estável, sem mistura de matérias, com redação protegida contra perda de conteúdo, navegação fluida, desempenho otimizado e experiência profissional para os alunos que irão utilizar o sistema diariamente.

@@ -6,55 +6,9 @@ import { simulationsTable, questionsTable, usersTable, roomsTable, achievementsT
 import { eq, and, inArray, count, sql } from "drizzle-orm";
 import { CreateSimulationBody, SubmitSimulationBody } from "@workspace/api-zod";
 import { isTrialExpired, PLAN_LIMIT_CODE } from "../utils/planLimits";
+import { resolveTargetRooms, selectSimulationQuestions } from "../utils/simulationSelection";
 
 const router = Router();
-
-function shuffleArray<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-function buildInterleavedSelection(
-  questionsByRoom: Map<number, typeof questionsTable.$inferSelect[]>,
-  answeredIds: Set<number>,
-  recentSimIds: Set<number>,
-  target: number
-): typeof questionsTable.$inferSelect[] {
-  const roomQueues: (typeof questionsTable.$inferSelect[])[] = [];
-  for (const [, qs] of questionsByRoom) {
-    const never   = shuffleArray(qs.filter(q => !answeredIds.has(q.id)));
-    const old     = shuffleArray(qs.filter(q => answeredIds.has(q.id) && !recentSimIds.has(q.id)));
-    const recent  = shuffleArray(qs.filter(q => recentSimIds.has(q.id)));
-    const pool    = [...never, ...old, ...recent];
-    if (pool.length > 0) roomQueues.push(pool);
-  }
-
-  if (roomQueues.length === 0) return [];
-  shuffleArray(roomQueues);
-
-  const selected: typeof questionsTable.$inferSelect[] = [];
-  const indices = new Array(roomQueues.length).fill(0);
-
-  outer: while (selected.length < target) {
-    let anyAdded = false;
-    for (let r = 0; r < roomQueues.length; r++) {
-      if (selected.length >= target) break outer;
-      const idx = indices[r];
-      if (idx! < roomQueues[r]!.length) {
-        selected.push(roomQueues[r]![idx!]!);
-        indices[r]!++;
-        anyAdded = true;
-      }
-    }
-    if (!anyAdded) break;
-  }
-
-  return selected;
-}
 
 // GET /api/simulations
 router.get("/simulations", requireApiAuth, async (req, res) => {
@@ -66,6 +20,7 @@ router.get("/simulations", requireApiAuth, async (req, res) => {
   return res.json(sims.map(s => ({
     id: s.id,
     level: s.level,
+    subject: s.subject,
     status: s.status,
     score: s.score,
     correctCount: s.correctCount,
@@ -91,9 +46,7 @@ router.post("/simulations", requireApiAuth, async (req, res) => {
   const requestedCount = Math.max(1, Math.min(questionCount, 100));
 
   const levelRooms = await db.select().from(roomsTable).where(eq(roomsTable.level, level));
-  const targetRoomIds = roomIds && roomIds.length > 0
-    ? roomIds.filter(id => levelRooms.some(r => r.id === id))
-    : levelRooms.map(r => r.id);
+  const { targetRoomIds, subject } = resolveTargetRooms(levelRooms, roomIds);
 
   if (targetRoomIds.length === 0) {
     return res.status(400).json({ error: "No rooms found for this level" });
@@ -121,24 +74,18 @@ router.post("/simulations", requireApiAuth, async (req, res) => {
     .limit(5);
   const recentSimIds = new Set(recentSims.flatMap(s => (s.questionIds as number[])));
 
-  const questionsByRoom = new Map<number, typeof questionsTable.$inferSelect[]>();
-  for (const q of allQuestions) {
-    const existing = questionsByRoom.get(q.roomId) ?? [];
-    existing.push(q);
-    questionsByRoom.set(q.roomId, existing);
-  }
-
-  const selected = buildInterleavedSelection(questionsByRoom, answeredIds, recentSimIds, requestedCount);
-
-  if (selected.length < requestedCount) {
-    const selectedIds = new Set(selected.map(q => q.id));
-    const remaining = shuffleArray(allQuestions.filter(q => !selectedIds.has(q.id)));
-    selected.push(...remaining.slice(0, requestedCount - selected.length));
-  }
+  const selected = selectSimulationQuestions({
+    questions: allQuestions,
+    targetRoomIds,
+    count: requestedCount,
+    answeredIds,
+    recentSimIds,
+  });
 
   const [sim] = await db.insert(simulationsTable).values({
     userId: user.id,
     level,
+    subject,
     status: "pending",
     totalQuestions: selected.length,
     questionIds: selected.map(q => q.id),
@@ -153,6 +100,7 @@ router.post("/simulations", requireApiAuth, async (req, res) => {
   return res.status(201).json({
     id: sim.id,
     level: sim.level,
+    subject: sim.subject,
     status: sim.status,
     score: sim.score,
     correctCount: sim.correctCount,
@@ -191,6 +139,7 @@ router.get("/simulations/:id", requireApiAuth, async (req, res) => {
   return res.json({
     id: sim.id,
     level: sim.level,
+    subject: sim.subject,
     status: sim.status,
     score: sim.score,
     correctCount: sim.correctCount,

@@ -1,4 +1,5 @@
-import { pgTable, serial, text, integer, real, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, real, timestamp, jsonb, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -36,8 +37,12 @@ export const essaysTable = pgTable("essays", {
     improvements: string[];
   }>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  // At most one draft per (user, theme); submitted essays (pending/corrected) are unaffected.
+  draftUserThemeUnique: uniqueIndex("essays_draft_user_theme_unique").on(t.userId, t.themeId).where(sql`status = 'draft'`),
+}));
 
-export const insertEssaySchema = createInsertSchema(essaysTable).omit({ id: true, createdAt: true });
+export const insertEssaySchema = createInsertSchema(essaysTable).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertEssay = z.infer<typeof insertEssaySchema>;
 export type Essay = typeof essaysTable.$inferSelect;

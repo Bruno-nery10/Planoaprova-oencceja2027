@@ -10,6 +10,8 @@ import type { Question } from './question';
 export interface SimulationDetail {
   id: number;
   level: string;
+  /** @nullable */
+  subject?: string | null;
   status: string;
   /** @nullable */
   score?: number | null;

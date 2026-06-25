@@ -6,6 +6,7 @@ export const simulationsTable = pgTable("simulations", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   level: text("level").notNull(), // EF | EM
+  subject: text("subject"), // null = all subjects (mixed); room name for single-subject simulados
   status: text("status").notNull().default("pending"), // pending | completed
   score: real("score"),
   correctCount: integer("correct_count"),
