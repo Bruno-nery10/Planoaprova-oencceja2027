@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Crown, Check, Sparkles, Ticket, Loader2 } from "lucide-react";
+import { Zap, Check, Sparkles, Ticket, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -41,8 +41,8 @@ export function PaywallModal({
 
   const subtitle =
     reason === "trial"
-      ? "Seu período de teste gratuito terminou. Continue sua preparação sem limites!"
-      : "Você atingiu o limite gratuito. Libere acesso total para continuar estudando!";
+      ? "Seu tempo de estudo gratuito acabou. Recarregue seus créditos e continue sem interrupções!"
+      : "Seus créditos de estudo acabaram. Recarregue para continuar estudando sem limites!";
 
   function handleRedeem() {
     const trimmed = code.trim().toUpperCase();
@@ -56,7 +56,7 @@ export function PaywallModal({
       {
         onSuccess: (res) => {
           if (res.status === "granted") {
-            setFeedback({ type: "success", message: res.message || "Acesso Premium liberado!" });
+            setFeedback({ type: "success", message: res.message || "Créditos liberados com sucesso!" });
             queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
             setCode("");
             setTimeout(() => onClose(), 1200);
@@ -76,11 +76,11 @@ export function PaywallModal({
       <DialogContent className="max-w-md p-0 overflow-hidden gap-0 border-0">
         <div className="bg-gradient-to-br from-primary to-orange-400 px-6 pt-7 pb-6 text-center text-white">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
-            <Crown className="h-7 w-7" />
+            <Zap className="h-7 w-7 fill-white" />
           </div>
           <DialogHeader className="space-y-1.5">
             <DialogTitle className="text-2xl font-bold text-white">
-              Plano Aprovação Premium
+              Seus Créditos Acabaram
             </DialogTitle>
             <DialogDescription className="text-white/90 text-sm leading-relaxed">
               {subtitle}
@@ -103,13 +103,13 @@ export function PaywallModal({
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 text-center">
             <div className="flex items-center justify-center gap-1 text-xs font-medium text-primary">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>OFERTA ESPECIAL</span>
+              <span>RECARGA VITALÍCIA</span>
             </div>
             <div className="mt-1.5 flex items-center justify-center gap-2">
-              <span className="text-lg text-muted-foreground line-through">R$ 97</span>
-              <span className="text-4xl font-extrabold text-foreground">R$ 19,99</span>
+              <span className="text-lg text-muted-foreground line-through">R$ 29,99</span>
+              <span className="text-4xl font-extrabold text-foreground">R$ 9,99</span>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">Acesso completo à plataforma</p>
+            <p className="mt-1 text-xs text-muted-foreground">Créditos vitalícios · nunca mais bloqueado</p>
           </div>
 
           <Button
@@ -118,7 +118,8 @@ export function PaywallModal({
             className="w-full text-base font-semibold h-12 rounded-xl"
           >
             <a href={WIAPY_CHECKOUT_URL} target="_blank" rel="noopener noreferrer">
-              Quero ser Premium
+              <Zap className="h-4 w-4 mr-2 fill-white" />
+              Recarregar por R$ 9,99
             </a>
           </Button>
 

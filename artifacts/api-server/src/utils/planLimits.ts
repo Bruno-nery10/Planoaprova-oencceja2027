@@ -4,16 +4,16 @@
 //
 // The trial is a single global gate: once expired, every gated feature returns
 // 403 { code: "PLAN_LIMIT" }. Expiry triggers on ANY of:
-//   - now > max(createdAt + 24h, trialExtendedUntil)
-//   - freeQuestionsUsed > 30
-//   - freeSimulationsUsed > 3
-//   - freeAiInteractionsUsed > 20
+//   - now > max(createdAt + 72h, trialExtendedUntil)
+//   - freeQuestionsUsed > 80
+//   - freeSimulationsUsed > 8
+//   - freeAiInteractionsUsed > 60
 
 export const TRIAL_LIMITS = {
-  questions: 30,
-  simulations: 3,
-  aiInteractions: 20,
-  durationMs: 24 * 60 * 60 * 1000,
+  questions: 80,
+  simulations: 8,
+  aiInteractions: 60,
+  durationMs: 72 * 60 * 60 * 1000,
 } as const;
 
 export const PLAN_LIMIT_CODE = "PLAN_LIMIT";
