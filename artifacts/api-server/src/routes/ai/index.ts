@@ -16,7 +16,16 @@ import { isTrialExpired, PLAN_LIMIT_CODE } from "../../utils/planLimits";
 
 const router = Router();
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+let _openai: OpenAI | null = null;
+function getOpenAI(): OpenAI {
+  if (!process.env.OPENAI_API_KEY) {
+    throw new Error("OPENAI_API_KEY não configurada no servidor.");
+  }
+  if (!_openai) {
+    _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+  return _openai;
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -841,7 +850,7 @@ Mensagem do aluno: ${content.trim()}`;
     }
 
     let fullResponse = "";
-    const stream = await openai.chat.completions.create({
+    const stream = await getOpenAI().chat.completions.create({
       model: "gpt-4o-mini",
       max_tokens: 1024,
       messages: chatMessages,
@@ -902,7 +911,7 @@ router.post("/ai/messages/:messageId/audio", async (req, res): Promise<void> => 
 
     if (!clean) { res.status(400).json({ error: "Conteúdo vazio" }); return; }
 
-    const mp3 = await openai.audio.speech.create({
+    const mp3 = await getOpenAI().audio.speech.create({
       model: "tts-1",
       voice: "nova",
       input: clean,

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link } from "wouter";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Target, TrendingUp, Flame, Clock, Star, ChevronRight, Zap, BookOpen, CalendarCheck, Trophy } from "lucide-react";
@@ -17,62 +17,30 @@ import {
   useGetRanking,
 } from "@workspace/api-client-react";
 
-const ENCCEJA_DATE = new Date("2026-08-23T08:00:00");
-
-function computeTimeLeft(target: Date) {
-  const diff = Math.max(0, target.getTime() - new Date().getTime());
-  return {
-    days: Math.floor(diff / 86400000),
-    hours: Math.floor((diff % 86400000) / 3600000),
-    minutes: Math.floor((diff % 3600000) / 60000),
-    seconds: Math.floor((diff % 60000) / 1000),
-  };
-}
-
-function getUrgencyMessage(days: number) {
-  if (days > 120) return { text: "Você ainda tem tempo para construir uma excelente preparação.", color: "text-emerald-200" };
-  if (days > 60) return { text: "Hora de acelerar seus estudos.", color: "text-sky-200" };
-  if (days > 30) return { text: "A prova está chegando. Intensifique os simulados.", color: "text-amber-200" };
-  if (days > 7) return { text: "Reta final. Foque nas revisões.", color: "text-orange-200" };
-  return { text: "Confie na sua preparação. Você chegou até aqui.", color: "text-red-200" };
-}
-
 function CountdownCard() {
-  const [time, setTime] = useState(() => computeTimeLeft(ENCCEJA_DATE));
-  useEffect(() => {
-    const t = setInterval(() => setTime(computeTimeLeft(ENCCEJA_DATE)), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const urgency = getUrgencyMessage(time.days);
-
   return (
     <Card className="border-0 shadow-xl bg-gradient-to-br from-primary via-primary to-orange-700 text-white overflow-hidden relative">
       <div className="absolute top-0 right-0 w-64 h-64 rounded-full bg-white/5 -translate-y-1/2 translate-x-1/2" />
       <div className="absolute bottom-0 left-0 w-40 h-40 rounded-full bg-white/5 translate-y-1/2 -translate-x-1/2" />
       <CardContent className="p-6 relative z-10">
         <div className="flex items-center gap-2 mb-1">
-          <Clock className="w-4 h-4 opacity-70" />
-          <span className="text-xs font-bold uppercase tracking-widest opacity-70">⏳ Contagem Regressiva</span>
+          <CalendarCheck className="w-4 h-4 opacity-70" />
+          <span className="text-xs font-bold uppercase tracking-widest opacity-70">📅 ENCCEJA 2027</span>
         </div>
-        <p className="text-sm opacity-60 mb-4">ENCCEJA 2026 · 23 de Agosto · FALTAM APENAS</p>
+        <p className="text-sm opacity-80 mb-4">Preparação para a próxima edição do exame</p>
 
-        <div className="grid grid-cols-4 gap-2 mb-5">
-          {[
-            { value: time.days, label: "Dias" },
-            { value: time.hours, label: "Horas" },
-            { value: time.minutes, label: "Min" },
-            { value: time.seconds, label: "Seg" },
-          ].map(({ value, label }) => (
-            <div key={label} className="bg-white/15 backdrop-blur rounded-2xl p-3 text-center border border-white/10">
-              <p className="text-3xl md:text-4xl font-black tabular-nums leading-none">
-                {String(value).padStart(2, "0")}
-              </p>
-              <p className="text-[10px] font-semibold uppercase tracking-wider opacity-70 mt-1">{label}</p>
-            </div>
-          ))}
+        <div className="bg-white/15 backdrop-blur rounded-2xl p-4 border border-white/10 mb-4">
+          <p className="text-lg md:text-xl font-bold leading-snug">
+            Data oficial a confirmar pelo INEP
+          </p>
+          <p className="text-xs opacity-80 mt-1">
+            Assim que o edital do ENCCEJA 2027 for publicado, a contagem regressiva oficial aparecerá aqui.
+          </p>
         </div>
 
-        <p className={`text-sm font-medium italic ${urgency.color}`}>"{urgency.text}"</p>
+        <p className="text-sm font-medium italic text-emerald-200">
+          "Você ainda tem tempo para construir uma excelente preparação."
+        </p>
       </CardContent>
     </Card>
   );

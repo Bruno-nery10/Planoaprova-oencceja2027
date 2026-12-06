@@ -319,7 +319,7 @@ export default function MapaAprovacao() {
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">🗺️ Meu Caminho para Aprovação</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
-            Acompanhe seu desempenho por área do ENCCEJA 2026
+            Acompanhe seu desempenho por área do ENCCEJA 2027
           </p>
         </div>
       </div>

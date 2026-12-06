@@ -37,6 +37,11 @@ yarn-error.log
 testem.log
 /typings
 
+# Environment variables (never commit secrets!)
+.env
+.env.local
+.env.*.local
+
 # System Files
 .DS_Store
 Thumbs.db
@@ -44,6 +49,7 @@ Thumbs.db
 .cursor/rules/nx-rules.mdc
 .github/instructions/nx.instructions.md
 
-# Replit
+# Replit / local tooling
 .cache/
 .local/
+.config/
