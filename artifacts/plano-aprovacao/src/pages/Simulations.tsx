@@ -78,7 +78,7 @@ export default function Simulations() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Simulados</h1>
-          <p className="text-muted-foreground mt-1">Pratique como na prova real do ENCCEJA.</p>
+          <p className="text-muted-foreground mt-1">Pratique como na prova real do ENCCEJA 2027.</p>
         </div>
         <Button onClick={() => setOpen(true)} data-testid="new-simulation">
           <Plus className="w-4 h-4 mr-2" />

@@ -26,7 +26,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { data: me } = useGetMe();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
 
-  const isAdminKeyMode = !!localStorage.getItem("admin_key");
+  const isAdminKeyMode = !!localStorage.getItem("admin_key") && location.startsWith("/admin");
 
   const navItems = isAdminKeyMode
     ? [{ href: "/admin", label: "Painel Admin", icon: ShieldAlert }]

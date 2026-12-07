@@ -43,11 +43,19 @@ const queryClient = new QueryClient({
   mutationCache: new MutationCache({ onError: handlePlanLimit }),
 });
 
-// Restore admin key session from localStorage on app load
-const storedAdminKey = localStorage.getItem("admin_key");
-if (storedAdminKey) {
-  setAuthTokenGetter(() => storedAdminKey);
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+// Only attach admin_key Bearer header for admin endpoints while on /admin pages.
+// Sending it globally breaks Clerk cookie auth on student routes like /api/users/me.
+export function getScopedAdminToken(url?: string): string | null {
+  if (!url) return null;
+  if (!window.location.pathname.startsWith(`${basePath}/admin`)) return null;
+  const isAdminEndpoint =
+    /\/api\/admin(\/|$|\?)/.test(url) || /\/api\/coupons(\?|$|\/\d)/.test(url);
+  return isAdminEndpoint ? localStorage.getItem("admin_key") : null;
 }
+
+setAuthTokenGetter(getScopedAdminToken);
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -55,7 +63,6 @@ const clerkPubKey = publishableKeyFromHost(
 );
 
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
-const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 function stripBase(path: string): string {
   return basePath && path.startsWith(basePath)
@@ -136,8 +143,13 @@ function HomeRedirect() {
 
 function ProtectedRoute({ component: Component, adminOnly = false }: { component: any, adminOnly?: boolean }) {
   const { isSignedIn, isLoaded: clerkLoaded } = useUser();
-  const { data: me, isLoading: meLoading, isError: meError } = useGetMe({
-    query: { queryKey: getGetMeQueryKey(), enabled: !!isSignedIn, retry: 1 },
+  const { data: me, isLoading: meLoading, isError: meError, refetch: refetchMe } = useGetMe({
+    query: {
+      queryKey: getGetMeQueryKey(),
+      enabled: !!isSignedIn,
+      retry: 2,
+      refetchInterval: (query) => (query.state.status === "error" ? 4000 : false),
+    },
   });
 
   // Wait for Clerk to initialize
@@ -155,11 +167,18 @@ function ProtectedRoute({ component: Component, adminOnly = false }: { component
     return <div className="flex h-[100dvh] items-center justify-center"><div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin"></div></div>;
   }
 
-  // API error (network issue, server error, etc.) — don't redirect, show spinner to retry
+  // API error (network issue, server error, etc.) — don't redirect, show spinner with retry action
   if (meError && !me) {
     return <div className="flex h-[100dvh] items-center justify-center flex-col gap-3">
       <div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin"></div>
       <p className="text-sm text-muted-foreground">Conectando...</p>
+      <button
+        type="button"
+        onClick={() => void refetchMe()}
+        className="text-xs text-primary hover:underline mt-1"
+      >
+        Tentar novamente
+      </button>
     </div>;
   }
 

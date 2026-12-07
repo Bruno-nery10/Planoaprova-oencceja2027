@@ -4,7 +4,6 @@ import { ShieldAlert, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { setAuthTokenGetter } from "@workspace/api-client-react";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -31,7 +30,6 @@ export default function AdminLogin() {
         return;
       }
       localStorage.setItem("admin_key", key);
-      setAuthTokenGetter(() => key);
       setLocation("/admin");
     } catch {
       setError("Erro de conexão. Tente novamente.");

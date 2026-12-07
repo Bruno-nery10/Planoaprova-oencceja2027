@@ -150,7 +150,7 @@ export default function Onboarding() {
               </div>
               <h1 className="text-3xl font-bold mb-3">Qual certificado você deseja conquistar?</h1>
               <p className="text-muted-foreground">
-                Escolha o nível do ENCCEJA para personalizar sua jornada de estudos. Você pode mudar depois se precisar.
+                Escolha o nível do ENCCEJA 2027 para personalizar sua jornada de estudos. Você pode mudar depois se precisar.
               </p>
             </div>
 

@@ -31,7 +31,7 @@ export default function Home() {
             Conquiste seu <span className="text-primary">Diploma</span> com o Plano Aprovação
           </h1>
           <p className="text-lg md:text-xl text-muted-foreground mb-10 max-w-2xl mx-auto">
-            A plataforma completa e motivadora para estudantes do ENCCEJA. Estude no seu ritmo, ganhe conquistas e prepare-se com quem entende.
+            A plataforma completa e motivadora para estudantes do ENCCEJA 2027. Estude no seu ritmo, ganhe conquistas e prepare-se com quem entende.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Button size="lg" className="w-full sm:w-auto text-lg h-14 px-8" asChild>
@@ -58,7 +58,7 @@ export default function Home() {
                   <Target className="w-6 h-6" />
                 </div>
                 <h3 className="text-xl font-semibold mb-3">Foco no que importa</h3>
-                <p className="text-muted-foreground">Conteúdo direto ao ponto, baseado nas questões que mais caem nas provas do ENCCEJA.</p>
+                <p className="text-muted-foreground">Conteúdo direto ao ponto, baseado nas questões que mais caem nas provas do ENCCEJA 2027.</p>
               </div>
               
               <div className="bg-card p-8 rounded-2xl border shadow-sm flex flex-col items-start">
@@ -82,7 +82,7 @@ export default function Home() {
       </main>
 
       <footer className="py-10 border-t bg-card text-center text-muted-foreground">
-        <p>© {new Date().getFullYear()} Plano Aprovação. Todos os direitos reservados.</p>
+        <p>© {Math.max(2027, new Date().getFullYear())} Plano Aprovação. Todos os direitos reservados.</p>
       </footer>
     </div>
   );
