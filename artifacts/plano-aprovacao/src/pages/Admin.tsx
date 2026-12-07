@@ -30,6 +30,9 @@ import { StudentDetailModal } from "@/components/admin/StudentDetailModal";
 import { CouponsManager } from "@/components/admin/CouponsManager";
 import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AddUserDialog } from "@/components/admin/AddUserDialog";
+import { KnowledgeManager } from "@/components/admin/KnowledgeManager";
+import { ProfessorsManager } from "@/components/admin/ProfessorsManager";
+import { QuestionsManager } from "@/components/admin/QuestionsManager";
 
 const USER_FILTERS: { key: ListAdminUsersFilter; label: string }[] = [
   { key: "all", label: "Todos" },
@@ -225,10 +228,13 @@ export default function Admin() {
       )}
 
       <Tabs defaultValue="students">
-        <TabsList>
+        <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="overview">Visão Geral</TabsTrigger>
           <TabsTrigger value="students">Alunos</TabsTrigger>
           <TabsTrigger value="coupons">Cupons</TabsTrigger>
+          <TabsTrigger value="knowledge">Base de Conhecimento</TabsTrigger>
+          <TabsTrigger value="professors">Professores IA</TabsTrigger>
+          <TabsTrigger value="questions">Banco de Questões</TabsTrigger>
           <TabsTrigger value="content">Conteúdo</TabsTrigger>
         </TabsList>
 
@@ -238,6 +244,18 @@ export default function Admin() {
 
         <TabsContent value="coupons" className="mt-4">
           <CouponsManager />
+        </TabsContent>
+
+        <TabsContent value="knowledge" className="mt-4">
+          <KnowledgeManager />
+        </TabsContent>
+
+        <TabsContent value="professors" className="mt-4">
+          <ProfessorsManager />
+        </TabsContent>
+
+        <TabsContent value="questions" className="mt-4">
+          <QuestionsManager />
         </TabsContent>
 
         <TabsContent value="students" className="space-y-4 mt-4">

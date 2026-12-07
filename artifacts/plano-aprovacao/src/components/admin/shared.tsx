@@ -1,5 +1,20 @@
 import { Card, CardContent } from "@/components/ui/card";
 
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+export async function adminFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const adminKey = localStorage.getItem("admin_key");
+  const headers = new Headers(init.headers);
+  if (adminKey) {
+    headers.set("Authorization", `Bearer ${adminKey}`);
+  }
+  return fetch(`${basePath}${path}`, {
+    ...init,
+    headers,
+    credentials: "include",
+  });
+}
+
 export function formatDate(iso: string | null | undefined) {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });

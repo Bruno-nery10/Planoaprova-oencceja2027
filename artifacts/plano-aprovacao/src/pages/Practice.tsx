@@ -14,14 +14,21 @@ export default function Practice() {
   const id = parseInt(roomIdStr);
 
   const { data: room } = useGetRoom(id);
-  const { data: questions, isLoading } = useGetRoomQuestions(id);
+  const { data: allQuestions, isLoading } = useGetRoomQuestions(id);
 
+  const [selectedTopic, setSelectedTopic] = useState<string>("Todos");
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [result, setResult] = useState<{ correct: boolean; correctKey: string; explanation: string } | null>(null);
   const [score, setScore] = useState({ correct: 0, total: 0 });
 
   const mutation = useAnswerQuestion();
+
+  const topics = Array.from(new Set(((allQuestions as any[]) || []).map((item) => item.topic).filter(Boolean)));
+  const questions =
+    selectedTopic === "Todos"
+      ? allQuestions
+      : (allQuestions || []).filter((item: any) => item.topic === selectedTopic);
 
   const q = questions?.[current];
   const total = questions?.length || 0;
@@ -123,6 +130,31 @@ export default function Practice() {
           <Progress value={((current) / total) * 100} className="h-1.5" />
         </div>
       </div>
+
+      {topics.length > 1 && (
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {["Todos", ...topics].map((topicName) => (
+            <button
+              key={topicName}
+              type="button"
+              onClick={() => {
+                setSelectedTopic(topicName);
+                setCurrent(0);
+                setSelected(null);
+                setResult(null);
+                setScore({ correct: 0, total: 0 });
+              }}
+              className={`px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                selectedTopic === topicName
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-muted-foreground hover:bg-secondary/80"
+              }`}
+            >
+              {topicName}
+            </button>
+          ))}
+        </div>
+      )}
 
       <Card className="border-0 shadow-sm">
         <CardContent className="p-6 space-y-6">

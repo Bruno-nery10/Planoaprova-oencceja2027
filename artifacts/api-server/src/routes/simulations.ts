@@ -55,7 +55,7 @@ router.post("/simulations", requireApiAuth, async (req, res) => {
   const allQuestions = await db
     .select()
     .from(questionsTable)
-    .where(inArray(questionsTable.roomId, targetRoomIds));
+    .where(and(inArray(questionsTable.roomId, targetRoomIds), eq(questionsTable.reviewStatus, "confirmed")));
 
   if (allQuestions.length === 0) {
     return res.status(400).json({ error: "No questions available for this level" });

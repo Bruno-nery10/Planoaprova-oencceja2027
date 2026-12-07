@@ -29,7 +29,10 @@ router.get("/rooms", requireApiAuth, async (req, res) => {
           eq(userAnswersTable.userId, user.id),
         )
       );
-      const roomQuestions = await db.select().from(questionsTable).where(eq(questionsTable.roomId, room.id));
+      const roomQuestions = await db
+        .select()
+        .from(questionsTable)
+        .where(and(eq(questionsTable.roomId, room.id), eq(questionsTable.reviewStatus, "confirmed")));
       if (roomQuestions.length > 0) {
         const roomQuestionIds = new Set(roomQuestions.map(q => q.id));
         const roomAnswers = answers.filter(a => roomQuestionIds.has(a.questionId));
@@ -90,12 +93,26 @@ router.get("/rooms/:id/questions", requireApiAuth, async (req, res) => {
   const id = parseInt(req.params["id"] as string);
   if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
 
-  const questions = await db.select().from(questionsTable).where(eq(questionsTable.roomId, id));
+  const topic = (req.query["topic"] as string | undefined)?.trim();
+  const difficulty = (req.query["difficulty"] as string | undefined)?.trim();
+  const group = (req.query["group"] as string | undefined)?.trim();
+
+  const conditions = [
+    eq(questionsTable.roomId, id),
+    eq(questionsTable.reviewStatus, "confirmed"),
+  ];
+  if (topic) conditions.push(eq(questionsTable.topic, topic));
+  if (difficulty) conditions.push(eq(questionsTable.difficulty, difficulty));
+  if (group) conditions.push(eq(questionsTable.contentGroup, group));
+
+  const questions = await db.select().from(questionsTable).where(and(...conditions));
   return res.json(
     questions.map(q => ({
       id: q.id,
       roomId: q.roomId,
       topic: q.topic,
+      contentGroup: q.contentGroup,
+      difficulty: q.difficulty,
       statement: q.statement,
       alternatives: q.alternatives,
       explanation: null, // not revealed until answered

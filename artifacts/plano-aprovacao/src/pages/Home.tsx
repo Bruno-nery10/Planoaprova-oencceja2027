@@ -83,11 +83,6 @@ export default function Home() {
 
       <footer className="py-10 border-t bg-card text-center text-muted-foreground">
         <p>© {new Date().getFullYear()} Plano Aprovação. Todos os direitos reservados.</p>
-        <p className="mt-3">
-          <Link href="/admin-login" className="text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors">
-            Acesso administrativo
-          </Link>
-        </p>
       </footer>
     </div>
   );

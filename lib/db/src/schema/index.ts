@@ -12,3 +12,5 @@ export * from "./couponRedemptions";
 export * from "./payments";
 export * from "./accessGrants";
 export * from "./adminAccessLogs";
+export * from "./knowledge";
+export * from "./aiProfessors";

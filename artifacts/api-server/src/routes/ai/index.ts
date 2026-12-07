@@ -13,6 +13,11 @@ import {
 import { eq, and, desc, inArray, sql } from "drizzle-orm";
 import OpenAI from "openai";
 import { isTrialExpired, PLAN_LIMIT_CODE } from "../../utils/planLimits";
+import { searchKnowledgeForRoom, type KnowledgeSearchResult } from "../../services/embeddings";
+import {
+  buildSpecializedSystemPrompt,
+  getProfessorForRoom,
+} from "../../services/professorService";
 
 const router = Router();
 
@@ -184,10 +189,15 @@ async function saveMissionSession(
 
 /** Returns true if the student message is asking to start the daily mission. */
 function isMissionTrigger(text: string): boolean {
-  const t = text.toLowerCase();
+  const t = text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
   return (
-    t.includes("missão") || t.includes("missao") ||
-    t.includes("iniciar") || t.includes("começ") || t.includes("comec")
+    t.includes("missao") ||
+    t.includes("iniciar") ||
+    t.includes("comec") ||
+    t.includes("me faca uma questao")
   );
 }
 
@@ -510,7 +520,7 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
       const wrongQuestions = await db
         .select({ topic: questionsTable.topic })
         .from(questionsTable)
-        .where(eq(questionsTable.roomId, conv.roomId));
+        .where(and(eq(questionsTable.roomId, conv.roomId), inArray(questionsTable.id, wrongIds)));
       const topicCount: Record<string, number> = {};
       for (const q of wrongQuestions) {
         topicCount[q.topic] = (topicCount[q.topic] ?? 0) + 1;
@@ -521,7 +531,13 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
         .map(([t]) => t);
     }
 
-    const curriculo = inferCurriculo(room.name, room.level);
+    const professor = await getProfessorForRoom({
+      id: room.id,
+      name: room.name,
+      subject: room.subject,
+      level: room.level,
+      topics: room.topics,
+    });
 
     // ── Mission state management ───────────────────────────────────────────
     let missionData = (conv.metadata as MissionData | null);
@@ -540,7 +556,7 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
 
     const triggeringMission = isMissionTrigger(content);
 
-    if (triggeringMission || !missionData) {
+    if (triggeringMission) {
       // Start a new mission: pool questions from ALL rooms with the same subject
       // (combines EF + EM for variety, targeting up to 30 questions)
       const answeredIds = new Set(answers.map(a => a.questionId));
@@ -552,7 +568,7 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
       const allRoomQuestions = await db
         .select()
         .from(questionsTable)
-        .where(inArray(questionsTable.roomId, subjectRoomIds));
+        .where(and(inArray(questionsTable.roomId, subjectRoomIds), eq(questionsTable.reviewStatus, "confirmed")));
 
       const unanswered = allRoomQuestions.filter(q => !answeredIds.has(q.id));
       const answered = allRoomQuestions.filter(q => answeredIds.has(q.id));
@@ -794,12 +810,40 @@ Mensagem do aluno: ${content.trim()}`;
       }
     }
 
-    // ── Build system prompt ────────────────────────────────────────────────
-    const basePrompt = buildBaseSystemPrompt(
-      { name: room.name, description: room.description ?? "", level: room.level },
-      { questionsAnswered: totalAnswered, correctRate, weakTopics },
-      curriculo,
-    );
+    // ── Semantic RAG retrieval strictly scoped to this room/discipline ─────
+    let knowledgeQuery: string | null = null;
+    if (validationPayload && currentMission) {
+      const answeredQ = missionQuestions[currentMission.currentIndex];
+      if (answeredQ) {
+        knowledgeQuery = `${answeredQ.topic} ${answeredQ.statement}`;
+      }
+    } else if (triggeringMission && missionQuestions.length > 0) {
+      knowledgeQuery = missionQuestions[0]!.topic;
+    } else if (!isEnd && !(waitingConfirmHandled && isConfirmation(content))) {
+      knowledgeQuery = content.trim();
+    }
+
+    let knowledgeSources: KnowledgeSearchResult[] = [];
+    if (knowledgeQuery) {
+      knowledgeSources = await searchKnowledgeForRoom({
+        query: knowledgeQuery,
+        roomId: room.id,
+        limit: validationPayload ? 3 : 5,
+        minSimilarity: 0.22,
+      }).catch((err) => {
+        req.log.warn({ err, roomId: room.id }, "Knowledge search failed, continuing without RAG excerpts");
+        return [];
+      });
+    }
+
+    // ── Build specialized professor system prompt ─────────────────────────
+    const basePrompt = buildSpecializedSystemPrompt({
+      professor,
+      room: { name: room.name, description: room.description ?? "", level: room.level },
+      studentStats: { questionsAnswered: totalAnswered, correctRate, weakTopics },
+      knowledgeSources,
+      hasMissionActive: missionQuestions.length > 0 && !isEnd,
+    });
 
     const missionSection = missionQuestions.length > 0
       ? buildMissionSection(missionQuestions, updatedMissionData?.currentIndex ?? 0)
@@ -852,6 +896,7 @@ Mensagem do aluno: ${content.trim()}`;
     let fullResponse = "";
     const stream = await getOpenAI().chat.completions.create({
       model: "gpt-4o-mini",
+      temperature: professor.temperature ?? 0.35,
       max_tokens: 1024,
       messages: chatMessages,
       stream: true,

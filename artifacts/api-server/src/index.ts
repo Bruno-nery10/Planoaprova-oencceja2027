@@ -1,6 +1,8 @@
 import "./env";
 import app from "./app";
 import { logger } from "./lib/logger";
+import { resumeIncompleteKnowledgeDocuments } from "./services/knowledgeIngestor";
+import { ensureDefaultProfessors } from "./services/professorService";
 
 const rawPort = process.env["API_PORT"] || process.env["PORT"] || "8080";
 const port = Number(rawPort);
@@ -16,4 +18,6 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  void ensureDefaultProfessors();
+  void resumeIncompleteKnowledgeDocuments();
 });

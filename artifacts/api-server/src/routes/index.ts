@@ -14,6 +14,9 @@ import aiRouter from "./ai/index";
 import rankingRouter from "./ranking";
 import webhooksRouter from "./webhooks";
 import couponsRouter from "./coupons";
+import knowledgeRouter from "./knowledge";
+import professorsRouter from "./professors";
+import questionsAdminRouter from "./questionsAdmin";
 
 const router: IRouter = Router();
 
@@ -32,5 +35,8 @@ router.use(aiRouter);
 router.use(rankingRouter);
 router.use(webhooksRouter);
 router.use(couponsRouter);
+router.use(knowledgeRouter);
+router.use(professorsRouter);
+router.use(questionsAdminRouter);
 
 export default router;
