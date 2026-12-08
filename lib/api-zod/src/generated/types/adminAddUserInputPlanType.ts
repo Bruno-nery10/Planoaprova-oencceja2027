@@ -11,5 +11,6 @@ export type AdminAddUserInputPlanType = typeof AdminAddUserInputPlanType[keyof t
 
 export const AdminAddUserInputPlanType = {
   free: 'free',
+  essential: 'essential',
   premium: 'premium',
 } as const;

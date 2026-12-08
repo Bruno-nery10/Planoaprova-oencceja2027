@@ -11,7 +11,8 @@ export const usersTable = pgTable("users", {
   level: text("level"), // EF | EM | null
   points: integer("points").notNull().default(0),
   isAdmin: boolean("is_admin").notNull().default(false),
-  planType: text("plan_type").notNull().default("free"), // legacy | free | premium
+  planType: text("plan_type").notNull().default("free"), // legacy | free | essential | premium
+  planExpiresAt: timestamp("plan_expires_at", { withTimezone: true }),
   blocked: boolean("blocked").notNull().default(false),
   freeQuestionsUsed: integer("free_questions_used").notNull().default(0),
   freeSimulationsUsed: integer("free_simulations_used").notNull().default(0),

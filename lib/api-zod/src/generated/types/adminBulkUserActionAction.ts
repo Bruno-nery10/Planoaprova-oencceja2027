@@ -10,6 +10,7 @@ export type AdminBulkUserActionAction = typeof AdminBulkUserActionAction[keyof t
 
 
 export const AdminBulkUserActionAction = {
+  grant_essential: 'grant_essential',
   grant_premium: 'grant_premium',
   remove_premium: 'remove_premium',
   block: 'block',

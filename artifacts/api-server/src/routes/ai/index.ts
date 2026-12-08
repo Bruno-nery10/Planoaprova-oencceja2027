@@ -12,7 +12,13 @@ import {
 } from "@workspace/db";
 import { eq, and, desc, inArray, sql } from "drizzle-orm";
 import OpenAI from "openai";
-import { isTrialExpired, PLAN_LIMIT_CODE } from "../../utils/planLimits";
+import {
+  ESSENTIAL_MONTHLY_LIMITS,
+  getMonthlyAiUsageCount,
+  hasAudioAccess,
+  isTrialExpired,
+  PLAN_LIMIT_CODE,
+} from "../../utils/planLimits";
 import { searchKnowledgeForRoom, type KnowledgeSearchResult } from "../../services/embeddings";
 import {
   buildSpecializedSystemPrompt,
@@ -464,7 +470,87 @@ router.get("/ai/rooms/:roomId/conversation", async (req, res) => {
       .where(eq(messages.conversationId, conv.id))
       .orderBy(messages.createdAt);
 
-    return res.json({ ...conv, messages: msgs });
+    const professor = await getProfessorForRoom(room);
+    const profShortName = professor.name.split("—")[0].trim() || professor.name;
+    const firstName = (user.name || "aluno").trim().split(/\s+/)[0] || "aluno";
+
+    if (msgs.length === 0) {
+      const topicsList = professor.curriculumTopics.slice(0, 3).join(", ");
+      const welcomeText =
+        `Olá, **${firstName}**! Seja muito bem-vindo(a) à nossa sala de aula de **${room.name}**! 👋\n\n` +
+        `Eu sou **${profShortName}** e vou acompanhar você passo a passo na sua preparação para o **ENCCEJA 2027**.\n\n` +
+        `Aqui funciona como uma aula particular de verdade: podemos estudar os temas que mais caem (${topicsList}), tirar suas dúvidas ou resolver exercícios juntos.\n\n` +
+        `Me conta, **${firstName}**: por qual assunto você gostaria de começar hoje, ou quer que eu já dê o primeiro passo?`;
+
+      const [welcomeMsg] = await db
+        .insert(messages)
+        .values({ conversationId: conv.id, role: "assistant", content: welcomeText })
+        .returning();
+      msgs.push(welcomeMsg);
+    } else {
+      let lastUserIdx = -1;
+      for (let i = msgs.length - 1; i >= 0; i--) {
+        if (msgs[i].role === "user") {
+          lastUserIdx = i;
+          break;
+        }
+      }
+      const assistantAfterLastUser =
+        lastUserIdx >= 0
+          ? msgs.slice(lastUserIdx + 1).filter((m) => m.role === "assistant").length
+          : 0;
+      const lastMsg = msgs[msgs.length - 1];
+      const elapsedMs = lastMsg ? Date.now() - new Date(lastMsg.createdAt).getTime() : 0;
+
+      // Only greet on return after real prior activity and at least 20s since last reply,
+      // and never stack consecutive return greetings if the student hasn't replied yet.
+      if (lastUserIdx >= 0 && assistantAfterLastUser === 1 && elapsedMs >= 20_000 && !isTrialExpired(user)) {
+        const recentSnippet = msgs
+          .slice(-6)
+          .map((m) => `${m.role === "user" ? firstName : profShortName}: ${m.content.slice(0, 260)}`)
+          .join("\n");
+
+        let checkInText = `Oi, **${firstName}**! Que bom ter você de volta na nossa sala de **${room.name}**! Como você está indo nos estudos? Quer continuar exatamente de onde paramos ou prefere revisar algum ponto?`;
+
+        try {
+          const completion = await getOpenAI().chat.completions.create({
+            model: "gpt-4o-mini",
+            temperature: 0.45,
+            max_tokens: 180,
+            messages: [
+              {
+                role: "system",
+                content:
+                  `Você é ${profShortName}, professor(a) de ${room.name} para o ENCCEJA 2027. ` +
+                  `O aluno ${firstName} acabou de entrar novamente na sala de aula após uma pausa. ` +
+                  `Regras obrigatórias:\n` +
+                  `- NÃO se apresente novamente (vocês já se conhecem).\n` +
+                  `- Cumprimente ${firstName} pelo primeiro nome de forma natural e acolhedora.\n` +
+                  `- Pergunte como ele(a) está indo nos estudos.\n` +
+                  `- Retome brevemente o assunto/ponto exatamente de onde pararam nas últimas mensagens do histórico.\n` +
+                  `- Seja conciso (2 a 3 frases curtas) e convide para continuar.`,
+              },
+              {
+                role: "user",
+                content: `Histórico recente da nossa conversa:\n${recentSnippet}\n\nGere a mensagem de retorno para ${firstName}:`,
+              },
+            ],
+          });
+          const generated = completion.choices[0]?.message?.content?.trim();
+          if (generated) checkInText = generated;
+        } catch (err) {
+          req.log.warn({ err }, "Failed to generate AI return greeting; using fallback");
+        }
+
+        const [checkInMsg] = await db
+          .insert(messages)
+          .values({ conversationId: conv.id, role: "assistant", content: checkInText })
+          .returning();
+        msgs.push(checkInMsg);
+      }
+    }
+
+    return res.json({ ...conv, professorName: profShortName, messages: msgs });
   } catch (err) {
     req.log.error(err);
     return res.status(500).json({ error: "Erro interno" });
@@ -484,12 +570,28 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, auth.userId)).limit(1);
     if (!user) { res.status(404).json({ error: "Usuário não encontrado" }); return; }
 
+    if (isTrialExpired(user)) {
+      res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Seu acesso expirou. Escolha um plano para continuar!" });
+      return;
+    }
+
     const [conv] = await db.select().from(conversations).where(eq(conversations.id, convId)).limit(1);
     if (!conv || conv.userId !== String(user.id)) { res.status(404).json({ error: "Conversa não encontrada" }); return; }
 
     if (isTrialExpired(user)) {
-      res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Seu período de teste gratuito expirou" });
+      res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Seu período gratuito de 2 dias terminou. Escolha um plano para continuar!" });
       return;
+    }
+
+    if (user.planType === "essential") {
+      const monthlyUsed = await getMonthlyAiUsageCount(user.id);
+      if (monthlyUsed >= ESSENTIAL_MONTHLY_LIMITS.aiInteractionsPerMonth) {
+        res.status(403).json({
+          code: PLAN_LIMIT_CODE,
+          error: `Você atingiu o limite de ${ESSENTIAL_MONTHLY_LIMITS.aiInteractionsPerMonth} mensagens/mês com o Professor IA do Plano Essencial. Faça upgrade para o Completo VIP para acesso ilimitado!`,
+        });
+        return;
+      }
     }
 
     const [room] = await db.select().from(roomsTable).where(eq(roomsTable.id, conv.roomId)).limit(1);
@@ -837,9 +939,11 @@ Mensagem do aluno: ${content.trim()}`;
     }
 
     // ── Build specialized professor system prompt ─────────────────────────
+    const studentFirstName = (user.name || "aluno").trim().split(/\s+/)[0] || "aluno";
     const basePrompt = buildSpecializedSystemPrompt({
       professor,
       room: { name: room.name, description: room.description ?? "", level: room.level },
+      studentName: studentFirstName,
       studentStats: { questionsAnswered: totalAnswered, correctRate, weakTopics },
       knowledgeSources,
       hasMissionActive: missionQuestions.length > 0 && !isEnd,
@@ -939,6 +1043,18 @@ router.post("/ai/messages/:messageId/audio", async (req, res): Promise<void> => 
 
     const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, auth.userId)).limit(1);
     if (!user) { res.status(404).json({ error: "Usuário não encontrado" }); return; }
+
+    if (isTrialExpired(user)) {
+      res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Seu acesso expirou. Escolha um plano para continuar!" });
+      return;
+    }
+    if (!hasAudioAccess(user.planType)) {
+      res.status(403).json({
+        code: PLAN_LIMIT_CODE,
+        error: "As explicações em áudio são exclusivas do Plano Completo VIP.",
+      });
+      return;
+    }
 
     const [msg] = await db.select().from(messages).where(eq(messages.id, messageId)).limit(1);
     if (!msg || msg.role !== "assistant") { res.status(404).json({ error: "Mensagem não encontrada" }); return; }

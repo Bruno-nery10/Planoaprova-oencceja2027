@@ -6,6 +6,13 @@ import { essaysTable, essayThemesTable, usersTable, achievementsTable, userAchie
 import { eq, and, ne } from "drizzle-orm";
 import { CreateEssayBody, SaveEssayDraftBody } from "@workspace/api-zod";
 import OpenAI from "openai";
+import {
+  ESSENTIAL_MONTHLY_LIMITS,
+  getEssayUsageCount,
+  isTrialExpired,
+  PLAN_LIMIT_CODE,
+  TRIAL_LIMITS,
+} from "../utils/planLimits";
 
 const router = Router();
 
@@ -377,6 +384,30 @@ router.post("/essays/:id/correct", requireApiAuth, async (req, res) => {
 
   const { essay, theme } = result;
   if (essay.status === "draft") return res.status(400).json({ error: "Cannot correct a draft" });
+
+  if (isTrialExpired(user)) {
+    return res.status(403).json({
+      code: PLAN_LIMIT_CODE,
+      error: "Seu período gratuito de 2 dias terminou. Escolha um plano para continuar!",
+    });
+  }
+  if (user.planType === "free") {
+    const totalSubmitted = await getEssayUsageCount(user.id, "total");
+    if (totalSubmitted > TRIAL_LIMITS.essays) {
+      return res.status(403).json({
+        code: PLAN_LIMIT_CODE,
+        error: "O plano gratuito permite apenas 1 correção de redação. Assine um plano para continuar!",
+      });
+    }
+  } else if (user.planType === "essential") {
+    const monthlyEssays = await getEssayUsageCount(user.id, "month");
+    if (monthlyEssays > ESSENTIAL_MONTHLY_LIMITS.essaysPerMonth) {
+      return res.status(403).json({
+        code: PLAN_LIMIT_CODE,
+        error: `Você atingiu o limite de ${ESSENTIAL_MONTHLY_LIMITS.essaysPerMonth} redações/mês do Plano Essencial. Faça upgrade para o Completo VIP!`,
+      });
+    }
+  }
 
   let correction: CorrectionResult;
   try {

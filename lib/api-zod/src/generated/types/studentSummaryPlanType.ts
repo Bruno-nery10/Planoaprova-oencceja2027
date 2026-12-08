@@ -12,5 +12,6 @@ export type StudentSummaryPlanType = typeof StudentSummaryPlanType[keyof typeof 
 export const StudentSummaryPlanType = {
   legacy: 'legacy',
   free: 'free',
+  essential: 'essential',
   premium: 'premium',
 } as const;

@@ -28,7 +28,9 @@ export default function Study() {
         </Button>
         <div>
           <h1 className="text-xl font-bold">{room?.name || "Sala de Estudo"}</h1>
-          <p className="text-sm text-muted-foreground">Conteúdo de Estudo</p>
+          <p className="text-sm text-muted-foreground">
+            {room?.professorName ? `Sala de Aula · ${room.professorName}` : "Sala de Aula Digital"}
+          </p>
         </div>
       </div>
 
@@ -46,7 +48,11 @@ export default function Study() {
 
         {/* Professor IA Tab */}
         <TabsContent value="professor" className="mt-0">
-          <ProfessorIA roomId={id} roomName={room?.name || "Sala de Estudo"} />
+          <ProfessorIA
+            roomId={id}
+            roomName={room?.name || "Sala de Estudo"}
+            professorName={room?.professorName ?? undefined}
+          />
         </TabsContent>
 
         {/* Material de Estudo Tab */}

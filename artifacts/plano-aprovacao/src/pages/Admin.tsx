@@ -38,7 +38,8 @@ const USER_FILTERS: { key: ListAdminUsersFilter; label: string }[] = [
   { key: "all", label: "Todos" },
   { key: "legacy", label: "Fundadores" },
   { key: "free", label: "Grátis" },
-  { key: "premium", label: "Premium" },
+  { key: "essential", label: "Essencial" },
+  { key: "premium", label: "Completo VIP" },
   { key: "blocked", label: "Bloqueados" },
   { key: "inactive", label: "Inativos" },
 ];
@@ -301,8 +302,11 @@ export default function Admin() {
           {selectedIds.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
               <span className="text-sm font-medium mr-1">{selectedIds.length} selecionado{selectedIds.length !== 1 ? "s" : ""}</span>
-              <Button size="sm" variant="outline" disabled={bulkAction.isPending} onClick={() => runBulk("grant_premium", "Premium concedido")}>
-                <Crown className="w-3.5 h-3.5 mr-1.5" /> Premium
+              <Button size="sm" variant="outline" disabled={bulkAction.isPending} onClick={() => runBulk("grant_essential", "Essencial concedido")}>
+                Essencial
+              </Button>
+              <Button size="sm" variant="outline" disabled={bulkAction.isPending} onClick={() => runBulk("grant_premium", "Completo VIP concedido")}>
+                <Crown className="w-3.5 h-3.5 mr-1.5" /> Completo VIP
               </Button>
               <Button size="sm" variant="outline" disabled={bulkAction.isPending} onClick={() => runBulk("extend_trial", "Trial estendido", 7)}>
                 <CalendarPlus className="w-3.5 h-3.5 mr-1.5" /> +7 dias

@@ -293,11 +293,12 @@ ${excerpts}`;
 export function buildSpecializedSystemPrompt(params: {
   professor: AiProfessor;
   room: { name: string; description: string; level: string };
+  studentName?: string;
   studentStats: { questionsAnswered: number; correctRate: number; weakTopics: string[] };
   knowledgeSources: KnowledgeSearchResult[];
   hasMissionActive: boolean;
 }): string {
-  const { professor, room, studentStats, knowledgeSources, hasMissionActive } = params;
+  const { professor, room, studentName, studentStats, knowledgeSources, hasMissionActive } = params;
   const nivelLabel = room.level === "EF" ? "Ensino Fundamental" : "Ensino Médio";
   const weakStr =
     studentStats.weakTopics.length > 0
@@ -332,6 +333,8 @@ IDENTIFICAÇÃO DO PROFESSOR:
 - Escopo estrito: você ensina SOMENTE ${professor.subject} (${nivelLabel}). Se o aluno perguntar sobre outra disciplina (ex.: Matemática na sala de Português), redirecione com gentileza para a sala correspondente.
 
 PERFIL E DIFICULDADES DO ALUNO:
+- Nome do aluno: ${studentName || "aluno"}
+- Regra de continuidade: você já se apresentou ao receber o aluno na sala; NÃO se apresente novamente ao longo da conversa. Chame ${studentName || "o aluno"} pelo nome de forma natural e dê continuidade real aos estudos.
 - Questões respondidas: ${studentStats.questionsAnswered}
 - Taxa de acerto geral: ${studentStats.correctRate}%
 - ${weakStr}

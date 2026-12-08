@@ -37,11 +37,12 @@ export function AdminOverview() {
         <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
           <Users className="w-4 h-4" /> Usuários
         </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           <StatCard label="Total" value={d?.totalUsers ?? 0} icon={Users} color="bg-primary/10 text-primary" sub={`Fundadores: ${d?.legacyUsers ?? 0}`} />
-          <StatCard label="Premium" value={d?.premiumUsers ?? 0} icon={Crown} color="bg-amber-100 text-amber-600" />
-          <StatCard label="Grátis" value={d?.freeUsers ?? 0} icon={Users} color="bg-secondary text-muted-foreground" />
-          <StatCard label="Conversão" value={`${d?.conversionRate ?? 0}%`} icon={TrendingUp} color="bg-blue-100 text-blue-600" sub="Premium / (Grátis + Premium)" />
+          <StatCard label="Completo VIP" value={d?.premiumUsers ?? 0} icon={Crown} color="bg-amber-100 text-amber-600" />
+          <StatCard label="Essencial" value={d?.essentialUsers ?? 0} icon={Crown} color="bg-emerald-100 text-emerald-600" />
+          <StatCard label="Grátis (2d)" value={d?.freeUsers ?? 0} icon={Users} color="bg-secondary text-muted-foreground" />
+          <StatCard label="Conversão" value={`${d?.conversionRate ?? 0}%`} icon={TrendingUp} color="bg-blue-100 text-blue-600" sub="Pagos / (Grátis + Pagos)" />
           <StatCard label="Bloqueados" value={d?.blockedUsers ?? 0} icon={Ban} color="bg-rose-100 text-rose-600" />
           <StatCard label="Novos (7 dias)" value={d?.newThisWeek ?? 0} icon={UserPlus} color="bg-violet-100 text-violet-600" sub={`Hoje: ${d?.newToday ?? 0}`} />
         </div>

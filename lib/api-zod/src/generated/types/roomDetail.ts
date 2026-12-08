@@ -17,4 +17,6 @@ export interface RoomDetail {
   topics: string[];
   /** @nullable */
   progress?: number | null;
+  /** @nullable */
+  professorName?: string | null;
 }

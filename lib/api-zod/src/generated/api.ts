@@ -19,6 +19,7 @@ export const GetOrCreateAiConversationResponse = zod.object({
   "id": zod.number(),
   "roomId": zod.number(),
   "title": zod.string(),
+  "professorName": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "messages": zod.array(zod.object({
   "id": zod.number(),
@@ -80,7 +81,8 @@ export const GetMeResponse = zod.object({
   "points": zod.number(),
   "isAdmin": zod.boolean(),
   "createdAt": zod.string(),
-  "planType": zod.enum(['legacy', 'free', 'premium']),
+  "planType": zod.enum(['legacy', 'free', 'essential', 'premium']),
+  "planExpiresAt": zod.string().nullish(),
   "freeQuestionsUsed": zod.number(),
   "freeSimulationsUsed": zod.number(),
   "freeAiUsed": zod.number(),
@@ -119,7 +121,8 @@ export const UpdateMeResponse = zod.object({
   "points": zod.number(),
   "isAdmin": zod.boolean(),
   "createdAt": zod.string(),
-  "planType": zod.enum(['legacy', 'free', 'premium']),
+  "planType": zod.enum(['legacy', 'free', 'essential', 'premium']),
+  "planExpiresAt": zod.string().nullish(),
   "freeQuestionsUsed": zod.number(),
   "freeSimulationsUsed": zod.number(),
   "freeAiUsed": zod.number(),
@@ -157,7 +160,8 @@ export const SetLevelResponse = zod.object({
   "points": zod.number(),
   "isAdmin": zod.boolean(),
   "createdAt": zod.string(),
-  "planType": zod.enum(['legacy', 'free', 'premium']),
+  "planType": zod.enum(['legacy', 'free', 'essential', 'premium']),
+  "planExpiresAt": zod.string().nullish(),
   "freeQuestionsUsed": zod.number(),
   "freeSimulationsUsed": zod.number(),
   "freeAiUsed": zod.number(),
@@ -194,7 +198,8 @@ export const ListRoomsResponseItem = zod.object({
   "color": zod.string(),
   "icon": zod.string(),
   "topicCount": zod.number(),
-  "progress": zod.number().nullish()
+  "progress": zod.number().nullish(),
+  "professorName": zod.string().nullish()
 })
 export const ListRoomsResponse = zod.array(ListRoomsResponseItem)
 
@@ -215,7 +220,8 @@ export const GetRoomResponse = zod.object({
   "color": zod.string(),
   "icon": zod.string(),
   "topics": zod.array(zod.string()),
-  "progress": zod.number().nullish()
+  "progress": zod.number().nullish(),
+  "professorName": zod.string().nullish()
 })
 
 
@@ -661,7 +667,7 @@ export const GetAdminStatsResponse = zod.object({
  * @summary List all students (admin) with search and pagination
  */
 export const ListAdminUsersQueryParams = zod.object({
-  "filter": zod.enum(['all', 'free', 'premium', 'legacy', 'blocked', 'inactive']).optional(),
+  "filter": zod.enum(['all', 'free', 'essential', 'premium', 'legacy', 'blocked', 'inactive']).optional(),
   "level": zod.enum(['EF', 'EM']).optional(),
   "search": zod.coerce.string().optional(),
   "limit": zod.coerce.number().optional(),
@@ -681,7 +687,7 @@ export const ListAdminUsersResponse = zod.object({
   "totalPoints": zod.number(),
   "createdAt": zod.string(),
   "lastAccessAt": zod.string().nullish(),
-  "planType": zod.enum(['legacy', 'free', 'premium']),
+  "planType": zod.enum(['legacy', 'free', 'essential', 'premium']),
   "blocked": zod.boolean()
 })),
   "total": zod.number()
@@ -711,7 +717,7 @@ export const ListStudentsResponse = zod.object({
   "totalPoints": zod.number(),
   "createdAt": zod.string(),
   "lastAccessAt": zod.string().nullish(),
-  "planType": zod.enum(['legacy', 'free', 'premium']),
+  "planType": zod.enum(['legacy', 'free', 'essential', 'premium']),
   "blocked": zod.boolean()
 })),
   "total": zod.number()
@@ -870,6 +876,7 @@ export const RedeemCouponResponse = zod.object({
 export const GetAdminDashboardResponse = zod.object({
   "totalUsers": zod.number(),
   "freeUsers": zod.number(),
+  "essentialUsers": zod.number(),
   "premiumUsers": zod.number(),
   "legacyUsers": zod.number(),
   "blockedUsers": zod.number(),
@@ -892,7 +899,7 @@ export const GetAdminDashboardResponse = zod.object({
  */
 export const AdminAddUserBody = zod.object({
   "email": zod.string(),
-  "planType": zod.enum(['free', 'premium']).optional(),
+  "planType": zod.enum(['free', 'essential', 'premium']).optional(),
   "note": zod.string().optional()
 })
 
@@ -908,7 +915,7 @@ export const AdminAddUserResponse = zod.object({
  */
 export const AdminBulkUserActionBody = zod.object({
   "ids": zod.array(zod.number()),
-  "action": zod.enum(['grant_premium', 'remove_premium', 'block', 'unblock', 'extend_trial']),
+  "action": zod.enum(['grant_essential', 'grant_premium', 'remove_premium', 'block', 'unblock', 'extend_trial']),
   "days": zod.number().optional()
 })
 
@@ -926,7 +933,7 @@ export const AdminUserActionParams = zod.object({
 })
 
 export const AdminUserActionBody = zod.object({
-  "action": zod.enum(['grant_premium', 'remove_premium', 'reset_trial', 'extend_trial', 'block', 'unblock', 'delete']),
+  "action": zod.enum(['grant_essential', 'grant_premium', 'remove_premium', 'reset_trial', 'extend_trial', 'block', 'unblock', 'delete']),
   "days": zod.number().optional()
 })
 

@@ -12,5 +12,6 @@ export type UserProfilePlanType = typeof UserProfilePlanType[keyof typeof UserPr
 export const UserProfilePlanType = {
   legacy: 'legacy',
   free: 'free',
+  essential: 'essential',
   premium: 'premium',
 } as const;

@@ -6,10 +6,33 @@ import { eq, sql } from "drizzle-orm";
 
 const router = Router();
 
-const PAID_STATUSES = ["paid", "approved", "completed", "aprovado", "pago", "purchase.approved"];
+const PAID_STATUSES = [
+  "paid",
+  "approved",
+  "completed",
+  "aprovado",
+  "pago",
+  "purchase.approved",
+  "subscription.active",
+  "subscription.renewed",
+];
 
-// Default lifetime price when the webhook omits an amount: R$ 47,00.
-const DEFAULT_AMOUNT_CENTS = 4700;
+const REVOKED_STATUSES = [
+  "refunded",
+  "chargeback",
+  "canceled",
+  "cancelled",
+  "expired",
+  "reembolsado",
+  "estornado",
+  "cancelado",
+  "subscription.canceled",
+  "subscription.expired",
+];
+
+// Default fallback amount (Completo VIP R$ 29,90 = 2990 cents) when payload omits amount.
+const DEFAULT_AMOUNT_CENTS = 2990;
+const SUBSCRIPTION_PERIOD_MS = 31 * 24 * 60 * 60 * 1000;
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -88,11 +111,57 @@ function extractTransactionId(body: Record<string, unknown>): string | null {
   return null;
 }
 
+/**
+ * Determine whether the Wiapy Pix payment was for Plano Essencial (R$ 14,90)
+ * or Plano Completo VIP (R$ 29,90). Supports ?plan=query, product/offer name,
+ * and amount threshold fallback.
+ */
+function resolvePurchasedPlan(
+  queryPlan: unknown,
+  body: Record<string, unknown>,
+  amountCents: number,
+): "essential" | "premium" {
+  if (typeof queryPlan === "string") {
+    const q = queryPlan.trim().toLowerCase();
+    if (q === "essential" || q === "essencial") return "essential";
+    if (q === "premium" || q === "completo" || q === "vip") return "premium";
+  }
+
+  const data = asRecord(body["data"]);
+  const product = asRecord(body["product"] ?? data["product"]);
+  const offer = asRecord(body["offer"] ?? data["offer"]);
+  const textCandidates = [
+    body["plan"],
+    data["plan"],
+    body["product_id"],
+    data["product_id"],
+    body["checkout_id"],
+    data["checkout_id"],
+    product["id"],
+    offer["id"],
+    body["product_name"],
+    data["product_name"],
+    body["offer_name"],
+    data["offer_name"],
+    product["name"],
+    offer["name"],
+  ];
+
+  for (const candidate of textCandidates) {
+    if (typeof candidate !== "string") continue;
+    const lower = candidate.toLowerCase();
+    if (lower.includes("9cnplfu7ltz") || lower.includes("essencial") || lower.includes("essential")) return "essential";
+    if (lower.includes("6b17226d23250c167c4862b9") || lower.includes("completo") || lower.includes("vip") || lower.includes("premium")) {
+      return "premium";
+    }
+  }
+
+  return amountCents > 0 && amountCents <= 2200 ? "essential" : "premium";
+}
+
 // POST /api/webhooks/wiapy — no Clerk auth; verified via shared secret
 router.post("/webhooks/wiapy", async (req, res) => {
   const expectedSecret = process.env["WIAPY_WEBHOOK_SECRET"];
-  // Fail closed: without a configured secret we cannot authenticate the caller,
-  // so we must never process upgrades (would allow unauthenticated premium grants).
   if (!expectedSecret) {
     req.log.error("Wiapy webhook: WIAPY_WEBHOOK_SECRET is not configured — rejecting");
     return res.status(503).json({ received: false });
@@ -112,7 +181,30 @@ router.post("/webhooks/wiapy", async (req, res) => {
   const status = extractStatus(body);
   const email = extractEmail(body);
 
-  if (!status || !PAID_STATUSES.includes(status)) {
+  if (!status) {
+    return res.json({ received: true });
+  }
+
+  // Handle subscription cancel/refund revocation
+  if (REVOKED_STATUSES.includes(status)) {
+    if (email) {
+      const [user] = await db
+        .select()
+        .from(usersTable)
+        .where(sql`lower(${usersTable.email}) = ${email}`)
+        .limit(1);
+      if (user && user.planType !== "legacy") {
+        await db
+          .update(usersTable)
+          .set({ planType: "free", planExpiresAt: null })
+          .where(eq(usersTable.id, user.id));
+        req.log.info({ userId: user.id, status }, "Wiapy webhook: subscription revoked/canceled");
+      }
+    }
+    return res.json({ received: true });
+  }
+
+  if (!PAID_STATUSES.includes(status)) {
     req.log.info({ status }, "Wiapy webhook: ignored non-paid status");
     return res.json({ received: true });
   }
@@ -124,9 +216,7 @@ router.post("/webhooks/wiapy", async (req, res) => {
 
   const amountCents = extractAmountCents(body);
   const couponCode = extractCoupon(body);
-  // Idempotency key: prefer the provider transaction id; otherwise derive a stable
-  // hash of the payload so identical retried deliveries collide on the unique index.
-  // Postgres unique indexes do NOT dedupe NULLs, so we must never store NULL here.
+  const purchasedPlan = resolvePurchasedPlan(req.query["plan"], body, amountCents);
   const transactionId =
     extractTransactionId(body) ??
     `sha256:${createHash("sha256").update(JSON.stringify(body)).digest("hex")}`;
@@ -137,8 +227,6 @@ router.post("/webhooks/wiapy", async (req, res) => {
     .where(sql`lower(${usersTable.email}) = ${email}`)
     .limit(1);
 
-  // Record the payment idempotently (unique on provider + externalId). When the
-  // same transaction is delivered twice, the insert is a no-op and returns [].
   const insertedPayments = await db
     .insert(paymentsTable)
     .values({
@@ -156,7 +244,6 @@ router.post("/webhooks/wiapy", async (req, res) => {
 
   const isNewPayment = insertedPayments.length > 0;
 
-  // Attribute coupon revenue once per new payment.
   if (isNewPayment && couponCode) {
     const [coupon] = await db
       .select()
@@ -186,11 +273,25 @@ router.post("/webhooks/wiapy", async (req, res) => {
     return res.json({ received: true });
   }
 
-  if (user.planType === "free") {
-    await db.update(usersTable).set({ planType: "premium" }).where(eq(usersTable.id, user.id));
-    req.log.info({ userId: user.id }, "Wiapy webhook: user upgraded to premium");
-  } else {
-    req.log.info({ userId: user.id, planType: user.planType }, "Wiapy webhook: no upgrade needed (not a free user)");
+  if (user.planType !== "legacy") {
+    const baseMs =
+      user.planExpiresAt && user.planExpiresAt.getTime() > Date.now()
+        ? user.planExpiresAt.getTime()
+        : Date.now();
+    const nextExpiresAt = new Date(baseMs + SUBSCRIPTION_PERIOD_MS);
+    const nextPlan =
+      user.planType === "premium" && purchasedPlan === "essential" && baseMs > Date.now()
+        ? "premium"
+        : purchasedPlan;
+
+    await db
+      .update(usersTable)
+      .set({ planType: nextPlan, planExpiresAt: nextExpiresAt })
+      .where(eq(usersTable.id, user.id));
+    req.log.info(
+      { userId: user.id, nextPlan, nextExpiresAt: nextExpiresAt.toISOString() },
+      "Wiapy webhook: plan activated/renewed via Pix",
+    );
   }
 
   return res.json({ received: true });

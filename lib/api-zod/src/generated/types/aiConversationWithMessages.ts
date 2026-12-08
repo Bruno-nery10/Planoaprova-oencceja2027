@@ -11,6 +11,8 @@ export interface AiConversationWithMessages {
   id: number;
   roomId: number;
   title: string;
+  /** @nullable */
+  professorName?: string | null;
   createdAt: Date;
   messages: AiMessage[];
 }

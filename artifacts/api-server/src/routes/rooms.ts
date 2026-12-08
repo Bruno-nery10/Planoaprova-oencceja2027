@@ -2,8 +2,14 @@ import { Router } from "express";
 import { getAuth } from "@clerk/express";
 import { requireApiAuth } from "../middlewares/requireApiAuth";
 import { db } from "@workspace/db";
-import { roomsTable, questionsTable, studyContentTable, userAnswersTable, usersTable } from "@workspace/db";
-import { eq, and, inArray } from "drizzle-orm";
+import { aiProfessorsTable, roomsTable, questionsTable, studyContentTable, userAnswersTable, usersTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
+import { ensureDefaultProfessors, getProfessorForRoom } from "../services/professorService";
+
+function formatProfessorShortName(name?: string | null): string | null {
+  if (!name) return null;
+  return name.split("—")[0].trim() || name;
+}
 
 const router = Router();
 
@@ -16,6 +22,9 @@ router.get("/rooms", requireApiAuth, async (req, res) => {
     : db.select().from(roomsTable).orderBy(roomsTable.sortOrder);
 
   const rooms = await query;
+  await ensureDefaultProfessors();
+  const professors = await db.select().from(aiProfessorsTable);
+  const profByRoom = new Map(professors.map((p) => [p.roomId, formatProfessorShortName(p.name)]));
 
   // Get current user to compute progress
   const clerkId = getAuth(req).userId!;
@@ -51,6 +60,7 @@ router.get("/rooms", requireApiAuth, async (req, res) => {
       icon: room.icon,
       topicCount: room.topics.length,
       progress,
+      professorName: profByRoom.get(room.id) ?? null,
     };
   }));
 
@@ -65,6 +75,8 @@ router.get("/rooms/:id", requireApiAuth, async (req, res) => {
   const [room] = await db.select().from(roomsTable).where(eq(roomsTable.id, id)).limit(1);
   if (!room) return res.status(404).json({ error: "Room not found" });
 
+  const professor = await getProfessorForRoom(room);
+
   return res.json({
     id: room.id,
     name: room.name,
@@ -76,6 +88,7 @@ router.get("/rooms/:id", requireApiAuth, async (req, res) => {
     topics: room.topics,
     topicCount: room.topics.length,
     progress: null,
+    professorName: formatProfessorShortName(professor?.name),
   });
 });
 

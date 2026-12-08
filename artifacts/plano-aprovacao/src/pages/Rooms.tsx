@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { BookOpen, ChevronRight } from "lucide-react";
+import { ChevronRight, GraduationCap } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -24,6 +24,12 @@ function RoomCard({ room }: { room: any }) {
                 <p className="font-semibold truncate group-hover:text-primary transition-colors">{room.name}</p>
                 <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0 ml-2" />
               </div>
+              {room.professorName && (
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-primary mb-2">
+                  <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{room.professorName}</span>
+                </div>
+              )}
               <p className="text-xs text-muted-foreground mb-3 line-clamp-2">{room.description}</p>
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">{room.topicCount} tópicos</span>
@@ -55,7 +61,7 @@ export default function Rooms() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl md:text-3xl font-bold">Salas de Estudo</h1>
-        <p className="text-muted-foreground mt-1">Escolha uma matéria e comece a estudar.</p>
+        <p className="text-muted-foreground mt-1">Escolha a matéria para entrar na sala de aula do seu professor.</p>
       </div>
 
       <Tabs defaultValue={defaultLevel}>

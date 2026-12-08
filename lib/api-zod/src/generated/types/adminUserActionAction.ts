@@ -10,6 +10,7 @@ export type AdminUserActionAction = typeof AdminUserActionAction[keyof typeof Ad
 
 
 export const AdminUserActionAction = {
+  grant_essential: 'grant_essential',
   grant_premium: 'grant_premium',
   remove_premium: 'remove_premium',
   reset_trial: 'reset_trial',

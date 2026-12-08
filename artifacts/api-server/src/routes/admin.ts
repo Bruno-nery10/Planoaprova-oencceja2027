@@ -232,6 +232,7 @@ async function handleListUsers(req: any, res: any) {
   const inactiveCutoff = Date.now() - 14 * DAY_MS;
   switch (filter) {
     case "free": students = students.filter(u => u.planType === "free"); break;
+    case "essential": students = students.filter(u => u.planType === "essential"); break;
     case "premium": students = students.filter(u => u.planType === "premium"); break;
     case "legacy": students = students.filter(u => u.planType === "legacy"); break;
     case "blocked": students = students.filter(u => u.blocked); break;
@@ -508,13 +509,16 @@ async function applyUserAction(action: string, userId: number, days?: number): P
   if (!user) return false;
 
   switch (action) {
+    case "grant_essential":
+      await db.update(usersTable).set({ planType: "essential", planExpiresAt: null }).where(eq(usersTable.id, userId));
+      break;
     case "grant_premium":
-      await db.update(usersTable).set({ planType: "premium" }).where(eq(usersTable.id, userId));
+      await db.update(usersTable).set({ planType: "premium", planExpiresAt: null }).where(eq(usersTable.id, userId));
       break;
     case "remove_premium":
-      // Never gate legacy (Fundador) users — only downgrade actual premium users.
-      if (user.planType === "premium") {
-        await db.update(usersTable).set({ planType: "free" }).where(eq(usersTable.id, userId));
+      // Never gate legacy (Fundador) users — only downgrade paid users.
+      if (user.planType === "premium" || user.planType === "essential") {
+        await db.update(usersTable).set({ planType: "free", planExpiresAt: null }).where(eq(usersTable.id, userId));
       }
       break;
     case "reset_trial":
@@ -602,9 +606,12 @@ router.post("/admin/users/add", async (req, res) => {
     .limit(1);
 
   if (existing) {
-    // Already registered — upgrade immediately (only raises a free user's plan).
-    if (existing.planType === "free" && planType === "premium") {
-      await db.update(usersTable).set({ planType: "premium" }).where(eq(usersTable.id, existing.id));
+    // Already registered — upgrade immediately (free -> essential/premium, or essential -> premium).
+    if (
+      (existing.planType === "free" && (planType === "essential" || planType === "premium")) ||
+      (existing.planType === "essential" && planType === "premium")
+    ) {
+      await db.update(usersTable).set({ planType, planExpiresAt: null }).where(eq(usersTable.id, existing.id));
     }
     await logAdminAction(req, "add_user_existing", existing.id);
     return res.json({ success: true, applied: true, message: "Usuário já cadastrado — plano atualizado." });
@@ -640,15 +647,16 @@ router.get("/admin/dashboard", async (req, res) => {
 
   const totalUsers = allUsers.length;
   const freeUsers = allUsers.filter(u => u.planType === "free").length;
+  const essentialUsers = allUsers.filter(u => u.planType === "essential").length;
   const premiumUsers = allUsers.filter(u => u.planType === "premium").length;
   const legacyUsers = allUsers.filter(u => u.planType === "legacy").length;
   const blockedUsers = allUsers.filter(u => u.blocked).length;
   const newToday = allUsers.filter(u => new Date(u.createdAt).getTime() >= startOfToday.getTime()).length;
   const newThisWeek = allUsers.filter(u => new Date(u.createdAt).getTime() >= weekAgo).length;
 
-  const conversionBase = freeUsers + premiumUsers;
+  const conversionBase = freeUsers + essentialUsers + premiumUsers;
   const conversionRate = conversionBase > 0
-    ? parseFloat(((premiumUsers / conversionBase) * 100).toFixed(1))
+    ? parseFloat((((essentialUsers + premiumUsers) / conversionBase) * 100).toFixed(1))
     : 0;
 
   const payments = await db
@@ -680,6 +688,7 @@ router.get("/admin/dashboard", async (req, res) => {
   return res.json({
     totalUsers,
     freeUsers,
+    essentialUsers,
     premiumUsers,
     legacyUsers,
     blockedUsers,

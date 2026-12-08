@@ -1,5 +1,5 @@
 import { Link, useRoute } from "wouter";
-import { BookOpen, Dumbbell, ChevronLeft } from "lucide-react";
+import { GraduationCap, Dumbbell, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +34,13 @@ export default function RoomDetail() {
         </Button>
         <div>
           <h1 className="text-2xl font-bold">{room.name}</h1>
-          <p className="text-muted-foreground text-sm">{room.description}</p>
+          {room.professorName && (
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary mt-0.5">
+              <GraduationCap className="w-3.5 h-3.5" />
+              Sala de aula com {room.professorName}
+            </p>
+          )}
+          <p className="text-muted-foreground text-sm mt-0.5">{room.description}</p>
         </div>
       </div>
 
@@ -44,10 +50,12 @@ export default function RoomDetail() {
           <Card className="border-0 shadow-sm cursor-pointer hover:shadow-md transition-all group h-full">
             <CardContent className="p-6 flex flex-col h-full">
               <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-4">
-                <BookOpen className="w-6 h-6" />
+                <GraduationCap className="w-6 h-6" />
               </div>
-              <h3 className="font-bold text-lg mb-1 group-hover:text-primary transition-colors">Estudar Conteúdo</h3>
-              <p className="text-sm text-muted-foreground flex-1">Leia os materiais de estudo organizados por tópico.</p>
+              <h3 className="font-bold text-lg mb-1 group-hover:text-primary transition-colors">Estudar Agora</h3>
+              <p className="text-sm text-muted-foreground flex-1">
+                Entre na sala de aula digital e estude no chat com {room.professorName || "seu professor"}.
+              </p>
             </CardContent>
           </Card>
         </Link>

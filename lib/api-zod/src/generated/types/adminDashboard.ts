@@ -10,6 +10,7 @@ import type { TopCoupon } from './topCoupon';
 export interface AdminDashboard {
   totalUsers: number;
   freeUsers: number;
+  essentialUsers: number;
   premiumUsers: number;
   legacyUsers: number;
   blockedUsers: number;

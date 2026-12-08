@@ -58,14 +58,14 @@ export function AddUserDialog({ open, onOpenChange }: { open: boolean; onOpenCha
           <div>
             <Label>Plano</Label>
             <div className="flex gap-2 mt-1">
-              {(["premium", "free"] as const).map(p => (
+              {(["premium", "essential", "free"] as const).map(p => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => setPlanType(p)}
                   className={`flex-1 py-2 rounded-xl border text-sm font-medium transition-all ${planType === p ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
                 >
-                  {p === "premium" ? "Premium" : "Grátis"}
+                  {p === "premium" ? "Completo VIP" : p === "essential" ? "Essencial" : "Grátis"}
                 </button>
               ))}
             </div>

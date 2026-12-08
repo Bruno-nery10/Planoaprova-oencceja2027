@@ -27,6 +27,7 @@ export type UserProfilePlanType = typeof UserProfilePlanType[keyof typeof UserPr
 export const UserProfilePlanType = {
   legacy: 'legacy',
   free: 'free',
+  essential: 'essential',
   premium: 'premium',
 } as const;
 
@@ -58,6 +59,8 @@ export interface UserProfile {
   isAdmin: boolean;
   createdAt: string;
   planType: UserProfilePlanType;
+  /** @nullable */
+  planExpiresAt?: string | null;
   freeQuestionsUsed: number;
   freeSimulationsUsed: number;
   freeAiUsed: number;
@@ -94,6 +97,8 @@ export interface Room {
   topicCount: number;
   /** @nullable */
   progress?: number | null;
+  /** @nullable */
+  professorName?: string | null;
 }
 
 export interface RoomDetail {
@@ -107,6 +112,8 @@ export interface RoomDetail {
   topics: string[];
   /** @nullable */
   progress?: number | null;
+  /** @nullable */
+  professorName?: string | null;
 }
 
 export interface StudyContent {
@@ -415,6 +422,7 @@ export type StudentSummaryPlanType = typeof StudentSummaryPlanType[keyof typeof 
 export const StudentSummaryPlanType = {
   legacy: 'legacy',
   free: 'free',
+  essential: 'essential',
   premium: 'premium',
 } as const;
 
@@ -531,6 +539,8 @@ export interface AiConversationWithMessages {
   id: number;
   roomId: number;
   title: string;
+  /** @nullable */
+  professorName?: string | null;
   createdAt: string;
   messages: AiMessage[];
 }
@@ -579,6 +589,7 @@ export type AdminUserActionAction = typeof AdminUserActionAction[keyof typeof Ad
 
 
 export const AdminUserActionAction = {
+  grant_essential: 'grant_essential',
   grant_premium: 'grant_premium',
   remove_premium: 'remove_premium',
   reset_trial: 'reset_trial',
@@ -597,6 +608,7 @@ export type AdminBulkUserActionAction = typeof AdminBulkUserActionAction[keyof t
 
 
 export const AdminBulkUserActionAction = {
+  grant_essential: 'grant_essential',
   grant_premium: 'grant_premium',
   remove_premium: 'remove_premium',
   block: 'block',
@@ -620,6 +632,7 @@ export type AdminAddUserInputPlanType = typeof AdminAddUserInputPlanType[keyof t
 
 export const AdminAddUserInputPlanType = {
   free: 'free',
+  essential: 'essential',
   premium: 'premium',
 } as const;
 
@@ -714,6 +727,7 @@ export interface TopCoupon {
 export interface AdminDashboard {
   totalUsers: number;
   freeUsers: number;
+  essentialUsers: number;
   premiumUsers: number;
   legacyUsers: number;
   blockedUsers: number;
@@ -760,6 +774,7 @@ export type ListAdminUsersFilter = typeof ListAdminUsersFilter[keyof typeof List
 export const ListAdminUsersFilter = {
   all: 'all',
   free: 'free',
+  essential: 'essential',
   premium: 'premium',
   legacy: 'legacy',
   blocked: 'blocked',

@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Send, RotateCcw, ChevronDown, Loader2, GraduationCap, Volume2, Square, CheckCircle2, XCircle, Flag } from "lucide-react";
+import { Send, ChevronDown, Loader2, GraduationCap, Volume2, Square, CheckCircle2, XCircle, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useGetOrCreateAiConversation } from "@workspace/api-client-react";
+import { useGetOrCreateAiConversation, getGetOrCreateAiConversationQueryKey } from "@workspace/api-client-react";
 
 // ─── Message types ─────────────────────────────────────────────────────────
 
@@ -264,9 +264,10 @@ const QUICK_PROMPTS = [
 interface Props {
   roomId: number;
   roomName: string;
+  professorName?: string;
 }
 
-export default function ProfessorIA({ roomId, roomName }: Props) {
+export default function ProfessorIA({ roomId, roomName, professorName }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [input, setInput] = useState("");
@@ -282,14 +283,21 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
   const currentAudioMsgIdRef = useRef<number | null>(null);
   const audioAbortRef = useRef<AbortController | null>(null);
 
-  const { data: conv, isLoading } = useGetOrCreateAiConversation(roomId);
+  const { data: conv, isLoading } = useGetOrCreateAiConversation(roomId, {
+    query: {
+      queryKey: getGetOrCreateAiConversationQueryKey(roomId),
+      refetchOnMount: "always",
+    },
+  });
+
+  const resolvedProfName = professorName || conv?.professorName || "Professor IA";
 
   useEffect(() => {
-    if (conv) {
+    if (conv && !streaming) {
       setConversationId(conv.id);
       setMessages((conv.messages as ChatMessage[]) || []);
     }
-  }, [conv]);
+  }, [conv, streaming]);
 
   const scrollToBottom = useCallback((smooth = true) => {
     const el = scrollRef.current;
@@ -523,13 +531,6 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
     }
   };
 
-  const handleReset = () => {
-    if (streaming) return;
-    stopAudio();
-    setMessages([]);
-    setAudioStates({});
-  };
-
   if (isLoading) {
     return (
       <div className="flex flex-col gap-4 h-[calc(100svh-200px)] min-h-[360px] md:h-[700px] bg-background rounded-2xl border p-4">
@@ -550,8 +551,8 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
             <GraduationCap className="w-4 h-4 md:w-5 md:h-5" />
           </div>
           <div className="min-w-0">
-            <p className="font-bold text-xs md:text-sm leading-tight">👨‍🏫 Professor IA</p>
-            <p className="text-[10px] md:text-[11px] text-muted-foreground truncate">ENCCEJA · <span className="hidden sm:inline">{roomName}</span><span className="inline sm:hidden">{roomName.split(" ").slice(0, 2).join(" ")}</span></p>
+            <p className="font-bold text-xs md:text-sm leading-tight">👨‍🏫 {resolvedProfName}</p>
+            <p className="text-[10px] md:text-[11px] text-muted-foreground truncate">ENCCEJA 2027 · <span className="hidden sm:inline">{roomName}</span><span className="inline sm:hidden">{roomName.split(" ").slice(0, 2).join(" ")}</span></p>
           </div>
         </div>
         <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
@@ -571,15 +572,6 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
               <span className="hidden md:inline">Encerrar</span>
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-foreground"
-            onClick={handleReset}
-            title="Reiniciar conversa"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </Button>
         </div>
       </div>
 
@@ -595,7 +587,7 @@ export default function ProfessorIA({ roomId, roomName }: Props) {
               <GraduationCap className="w-8 h-8" />
             </div>
             <div>
-              <p className="font-bold text-base">Olá! Sou o Professor IA.</p>
+              <p className="font-bold text-base">Olá! Eu sou {resolvedProfName}.</p>
               <p className="text-sm text-muted-foreground mt-1 leading-relaxed max-w-xs mx-auto">
                 Vou te ajudar a estudar exatamente o que precisa para o ENCCEJA.<br />
                 Cada aula é um bate-papo: eu apresento a questão, você responde clicando ou digitando, e avançamos juntos.

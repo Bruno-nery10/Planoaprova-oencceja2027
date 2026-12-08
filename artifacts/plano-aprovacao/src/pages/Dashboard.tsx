@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Target, TrendingUp, Flame, Clock, Star, ChevronRight, Zap, BookOpen, CalendarCheck, Trophy } from "lucide-react";
+import { TrialCountdownBanner } from "@/components/TrialCountdownBanner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -366,6 +367,9 @@ export default function Dashboard() {
           <p className="text-muted-foreground text-sm mt-0.5">Pronto para estudar hoje?</p>
         </div>
       </div>
+
+      {/* Free trial countdown timer */}
+      <TrialCountdownBanner me={me} />
 
       {/* Milestone congratulations banner */}
       {showMilestoneBanner && stats?.newStreakMilestone != null && (

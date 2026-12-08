@@ -210,6 +210,8 @@ export function StudentDetailModal({
   }
 
   const isPremium = planType === "premium";
+  const isEssential = planType === "essential";
+  const isPaid = isPremium || isEssential;
 
   return (
     <Dialog open={open} onOpenChange={v => { if (!v) handleClose(); }}>
@@ -239,16 +241,22 @@ export function StudentDetailModal({
 
         {!viewAs && (
           <div className="flex flex-wrap gap-2 border-b pb-4">
-            {isPremium ? (
-              <Button size="sm" variant="outline" onClick={() => runAction("remove_premium", "Premium removido.")} disabled={action.isPending}>
-                <UserMinus className="w-3.5 h-3.5 mr-1.5" /> Remover Premium
-              </Button>
-            ) : (
-              <Button size="sm" onClick={() => runAction("grant_premium", "Premium concedido.")} disabled={action.isPending}>
-                <Crown className="w-3.5 h-3.5 mr-1.5" /> Conceder Premium
+            {!isPremium && (
+              <Button size="sm" onClick={() => runAction("grant_premium", "Completo VIP concedido.")} disabled={action.isPending}>
+                <Crown className="w-3.5 h-3.5 mr-1.5" /> Conceder Completo VIP
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={() => runAction("reset_trial", "Teste reiniciado (+24h).")} disabled={action.isPending}>
+            {!isEssential && (
+              <Button size="sm" variant="outline" onClick={() => runAction("grant_essential", "Essencial concedido.")} disabled={action.isPending}>
+                <Crown className="w-3.5 h-3.5 mr-1.5" /> Conceder Essencial
+              </Button>
+            )}
+            {isPaid && (
+              <Button size="sm" variant="outline" onClick={() => runAction("remove_premium", "Plano pago removido.")} disabled={action.isPending}>
+                <UserMinus className="w-3.5 h-3.5 mr-1.5" /> Remover Plano
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={() => runAction("reset_trial", "Teste reiniciado (2 dias).")} disabled={action.isPending}>
               <RotateCcw className="w-3.5 h-3.5 mr-1.5" /> Reiniciar Teste
             </Button>
             <Button size="sm" variant="outline" onClick={() => runAction("extend_trial", "Teste estendido (+7 dias).", 7)} disabled={action.isPending}>

@@ -21,6 +21,8 @@ export interface UserProfile {
   isAdmin: boolean;
   createdAt: string;
   planType: UserProfilePlanType;
+  /** @nullable */
+  planExpiresAt?: string | null;
   freeQuestionsUsed: number;
   freeSimulationsUsed: number;
   freeAiUsed: number;

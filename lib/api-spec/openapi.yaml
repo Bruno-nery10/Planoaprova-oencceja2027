@@ -632,7 +632,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [all, free, premium, legacy, blocked, inactive]
+            enum: [all, free, essential, premium, legacy, blocked, inactive]
         - name: level
           in: query
           schema:
@@ -1034,7 +1034,9 @@ components:
           type: string
         planType:
           type: string
-          enum: [legacy, free, premium]
+          enum: [legacy, free, essential, premium]
+        planExpiresAt:
+          type: ["string", "null"]
         freeQuestionsUsed:
           type: integer
         freeSimulationsUsed:
@@ -1086,6 +1088,8 @@ components:
           type: integer
         progress:
           type: ["number", "null"]
+        professorName:
+          type: ["string", "null"]
 
     RoomDetail:
       type: object
@@ -1111,6 +1115,8 @@ components:
             type: string
         progress:
           type: ["number", "null"]
+        professorName:
+          type: ["string", "null"]
 
     StudyContent:
       type: object
@@ -1693,7 +1699,7 @@ components:
           type: ["string", "null"]
         planType:
           type: string
-          enum: [legacy, free, premium]
+          enum: [legacy, free, essential, premium]
         blocked:
           type: boolean
 
@@ -1878,6 +1884,8 @@ components:
           type: integer
         title:
           type: string
+        professorName:
+          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time
@@ -1974,7 +1982,7 @@ components:
       properties:
         action:
           type: string
-          enum: [grant_premium, remove_premium, reset_trial, extend_trial, block, unblock, delete]
+          enum: [grant_essential, grant_premium, remove_premium, reset_trial, extend_trial, block, unblock, delete]
         days:
           type: integer
 
@@ -1988,7 +1996,7 @@ components:
             type: integer
         action:
           type: string
-          enum: [grant_premium, remove_premium, block, unblock, extend_trial]
+          enum: [grant_essential, grant_premium, remove_premium, block, unblock, extend_trial]
         days:
           type: integer
 
@@ -2009,7 +2017,7 @@ components:
           type: string
         planType:
           type: string
-          enum: [free, premium]
+          enum: [free, essential, premium]
         note:
           type: string
 
@@ -2113,11 +2121,13 @@ components:
 
     AdminDashboard:
       type: object
-      required: [totalUsers, freeUsers, premiumUsers, legacyUsers, blockedUsers, newToday, newThisWeek, conversionRate, revenueTotalCents, revenueMonthCents, revenueTodayCents, topCoupons]
+      required: [totalUsers, freeUsers, essentialUsers, premiumUsers, legacyUsers, blockedUsers, newToday, newThisWeek, conversionRate, revenueTotalCents, revenueMonthCents, revenueTodayCents, topCoupons]
       properties:
         totalUsers:
           type: integer
         freeUsers:
+          type: integer
+        essentialUsers:
           type: integer
         premiumUsers:
           type: integer

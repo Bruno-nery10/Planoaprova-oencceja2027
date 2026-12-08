@@ -12,6 +12,7 @@ export type ListAdminUsersFilter = typeof ListAdminUsersFilter[keyof typeof List
 export const ListAdminUsersFilter = {
   all: 'all',
   free: 'free',
+  essential: 'essential',
   premium: 'premium',
   legacy: 'legacy',
   blocked: 'blocked',
