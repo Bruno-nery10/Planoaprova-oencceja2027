@@ -1,4 +1,26 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+
 const DEFAULT_BUCKET = "encceja-materials";
+
+function getLocalStorageDir(): string | null {
+  const mode = process.env.STORAGE_MODE?.trim().toLowerCase();
+  const explicitDir = process.env.LOCAL_STORAGE_DIR?.trim();
+  const hasSupabase = Boolean(process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+  if (mode === "local" || explicitDir || !hasSupabase) {
+    return path.resolve(explicitDir || path.resolve(process.cwd(), "storage"));
+  }
+  return null;
+}
+
+function resolveSafeLocalPath(baseDir: string, bucket: string, storagePath: string): string {
+  const root = path.resolve(baseDir, bucket);
+  const target = path.resolve(root, storagePath.replace(/^\/+/, ""));
+  if (target !== root && !target.startsWith(`${root}${path.sep}`)) {
+    throw new Error("Caminho de arquivo inválido.");
+  }
+  return target;
+}
 
 function getSupabaseConfig(): { url: string; serviceKey: string } {
   const url = process.env.SUPABASE_URL?.replace(/\/+$/, "");
@@ -21,6 +43,11 @@ let bucketChecked = false;
 
 /** Ensure the private PDF storage bucket exists in Supabase Storage. */
 export async function ensureKnowledgeBucket(bucket = DEFAULT_BUCKET): Promise<void> {
+  const localDir = getLocalStorageDir();
+  if (localDir) {
+    await fs.mkdir(path.resolve(localDir, bucket), { recursive: true });
+    return;
+  }
   if (bucketChecked) return;
   const { url, serviceKey } = getSupabaseConfig();
   const headers = {
@@ -70,6 +97,14 @@ export async function uploadPdfToStorage(
   buffer: Buffer,
   bucket = DEFAULT_BUCKET,
 ): Promise<{ bucket: string; path: string }> {
+  const localDir = getLocalStorageDir();
+  if (localDir) {
+    const filePath = resolveSafeLocalPath(localDir, bucket, storagePath);
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.writeFile(filePath, buffer);
+    return { bucket, path: storagePath };
+  }
+
   await ensureKnowledgeBucket(bucket);
   const { url, serviceKey } = getSupabaseConfig();
   const encodedPath = encodeStoragePath(storagePath);
@@ -98,6 +133,12 @@ export async function downloadPdfFromStorage(
   storagePath: string,
   bucket = DEFAULT_BUCKET,
 ): Promise<Buffer> {
+  const localDir = getLocalStorageDir();
+  if (localDir) {
+    const filePath = resolveSafeLocalPath(localDir, bucket, storagePath);
+    return fs.readFile(filePath);
+  }
+
   const { url, serviceKey } = getSupabaseConfig();
   const encodedPath = encodeStoragePath(storagePath);
 
@@ -123,6 +164,13 @@ export async function deletePdfFromStorage(
   storagePath: string,
   bucket = DEFAULT_BUCKET,
 ): Promise<void> {
+  const localDir = getLocalStorageDir();
+  if (localDir) {
+    const filePath = resolveSafeLocalPath(localDir, bucket, storagePath);
+    await fs.rm(filePath, { force: true });
+    return;
+  }
+
   const { url, serviceKey } = getSupabaseConfig();
   const res = await fetch(`${url}/storage/v1/object/${encodeURIComponent(bucket)}`, {
     method: "DELETE",
