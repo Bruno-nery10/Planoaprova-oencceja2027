@@ -37,10 +37,15 @@ export function TrialCountdownBanner({ me }: { me?: UserProfile }) {
 
   useEffect(() => {
     if (!isFree || !targetMs) return;
+    if (Date.now() >= targetMs) {
+      setNow(Date.now());
+      return;
+    }
     const id = setInterval(() => {
       const current = Date.now();
       setNow(current);
       if (current >= targetMs) {
+        clearInterval(id);
         emitPaywall("trial");
         void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
       }

@@ -5,11 +5,14 @@
  * Plano Aprovação API
  * OpenAPI spec version: 0.1.0
  */
+import type { AiMessageMetadata } from './aiMessageMetadata';
 
 export interface AiMessage {
   id: number;
   conversationId: number;
   role: string;
   content: string;
+  /** @nullable */
+  metadata?: AiMessageMetadata;
   createdAt: Date;
 }

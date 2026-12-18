@@ -1890,6 +1890,9 @@ components:
           type: string
         content:
           type: string
+        metadata:
+          type: ["object", "null"]
+          additionalProperties: true
         createdAt:
           type: string
           format: date-time
@@ -1905,6 +1908,14 @@ components:
         title:
           type: string
         professorName:
+          type: ["string", "null"]
+        waitingFirstQuestionConfirm:
+          type: boolean
+        waitingNextConfirm:
+          type: boolean
+        hasActiveMission:
+          type: boolean
+        missionStageLabel:
           type: ["string", "null"]
         createdAt:
           type: string

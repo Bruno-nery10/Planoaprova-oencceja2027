@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, Redirect, useLocation } from "wouter";
 import { AuthenticateWithRedirectCallback, useUser } from "@clerk/react";
 import { useSignIn, useSignUp } from "@clerk/react/legacy";
@@ -17,6 +17,9 @@ function formatClerkError(err: unknown): string {
   const msg = (first.longMessage || first.message || "").toLowerCase();
   if (msg.includes("oauth_google") || msg.includes("strategy") || first.code === "strategy_for_user_invalid") {
     return "O login com Google ainda precisa ser ativado no painel do Clerk (Production -> SSO Connections -> Google).";
+  }
+  if (first.code === "too_many_requests" || msg.includes("too many requests")) {
+    return "Muitas tentativas em sequência. Aguarde cerca de 30 segundos e tente novamente.";
   }
   switch (first.code) {
     case "form_identifier_exists":
@@ -79,6 +82,13 @@ function AuthShell({ children }: { children: React.ReactNode }) {
 }
 
 export function SSOCallbackPage() {
+  const [showBack, setShowBack] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowBack(true), 8000);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <div className="flex min-h-[100dvh] items-center justify-center flex-col gap-3 bg-background px-4">
       <div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin" />
@@ -86,7 +96,14 @@ export function SSOCallbackPage() {
       <AuthenticateWithRedirectCallback
         signInForceRedirectUrl={`${basePath}/dashboard`}
         signUpForceRedirectUrl={`${basePath}/onboarding`}
+        signInFallbackRedirectUrl={`${basePath}/dashboard`}
+        signUpFallbackRedirectUrl={`${basePath}/onboarding`}
       />
+      {showBack && (
+        <Link href="/sign-in" className="text-xs text-primary hover:underline mt-2">
+          Demorando muito? Voltar para o login
+        </Link>
+      )}
     </div>
   );
 }
@@ -114,8 +131,9 @@ export function CustomSignUpPage() {
   }
 
   async function handleGoogleSignUp() {
-    if (!isLoaded || !signUp) return;
+    if (!isLoaded || !signUp || loading) return;
     setError(null);
+    setLoading(true);
     try {
       await signUp.authenticateWithRedirect({
         strategy: "oauth_google",
@@ -124,6 +142,7 @@ export function CustomSignUpPage() {
       });
     } catch (err) {
       setError(formatClerkError(err));
+      setLoading(false);
     }
   }
 
@@ -419,8 +438,9 @@ export function CustomSignInPage() {
   }
 
   async function handleGoogleSignIn() {
-    if (!isLoaded || !signIn) return;
+    if (!isLoaded || !signIn || loading) return;
     setError(null);
+    setLoading(true);
     try {
       await signIn.authenticateWithRedirect({
         strategy: "oauth_google",
@@ -429,6 +449,7 @@ export function CustomSignInPage() {
       });
     } catch (err) {
       setError(formatClerkError(err));
+      setLoading(false);
     }
   }
 

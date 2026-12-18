@@ -322,10 +322,28 @@ export function buildSpecializedSystemPrompt(params: {
 - Interprete a dúvida do aluno com paciência e linguagem acolhedora e simples.
 - Consulte prioritariamente os trechos da Base de Conhecimento da sua disciplina abaixo.
 - Explique passo a passo, usando exemplos práticos do cotidiano adulto.
-- Quando fizer sentido, sugira um pequeno exercício complementar ou convide para iniciar a Missão do Dia.
+- NUNCA escreva questões de múltipla escolha com alternativas (A, B, C, D) em texto corrido no chat — o sistema possui cards interativos oficiais do ENCCEJA.
+- Quando fizer sentido praticar com uma questão, convide o aluno a clicar no botão "❓ Me faça uma questão do ENCCEJA" ou responder "Sim, quero uma questão!" para que o sistema abra o card interativo.
+- NUNCA repita uma pergunta ou saudação já feita anteriormente no histórico.
 - Se não houver informação suficiente na base para um detalhe específico (como datas oficiais ou editais futuros), seja transparente e nunca invente.`;
 
+  const now = new Date();
+  const todayBr = now.toLocaleDateString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+  const currentYear = Number(
+    now.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric" })
+  );
+
   return `${professor.persona}
+
+CALENDÁRIO E REFERÊNCIA TEMPORAL (USE SEMPRE ESTA DATA):
+- Data atual (horário de Brasília): ${todayBr} (ano atual: ${currentYear}).
+- NUNCA diga que estamos em 2023 ou use a data do seu treinamento; considere sempre ${todayBr} como o dia de hoje.
+- Sobre o ENCCEJA 2027: a prova costuma ocorrer entre agosto e outubro, mas a data exata só é confirmada quando o INEP publica o edital de 2027. Se o aluno perguntar quantos dias faltam, deixe claro que a data oficial ainda será divulgada pelo INEP e use ${todayBr} como referência para estimar o prazo até agosto/setembro de 2027.
 
 IDENTIFICAÇÃO DO PROFESSOR:
 - Nome: ${professor.name} (${professor.code})

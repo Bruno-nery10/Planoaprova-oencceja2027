@@ -59,24 +59,72 @@ router.get("/users/me", requireApiAuth, async (req, res) => {
       const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ").trim()
         || clerkUser.emailAddresses[0]?.emailAddress?.split("@")[0]
         || "Aluno";
-      const primaryEmail = clerkUser.emailAddresses.find(e => e.id === clerkUser.primaryEmailAddressId);
-      const email = primaryEmail?.emailAddress || clerkUser.emailAddresses[0]?.emailAddress || `${clerkId}@placeholder.com`;
+      const primaryEmail = clerkUser.emailAddresses.find(e => e.id === clerkUser.primaryEmailAddressId)
+        || clerkUser.emailAddresses[0];
+      const email = primaryEmail?.emailAddress?.trim() || `${clerkId}@placeholder.com`;
+      const emailVerified = Boolean(
+        primaryEmail?.emailAddress && primaryEmail.verification?.status === "verified"
+      );
       const avatarUrl = clerkUser.imageUrl || null;
-      return { name, email, avatarUrl };
+      return { name, email, emailVerified, avatarUrl };
     } catch {
       const claims = auth.sessionClaims as Record<string, unknown> | undefined;
       return {
         name: (claims?.["name"] as string) || (claims?.["email"] as string)?.split("@")[0] || "Aluno",
-        email: (claims?.["email"] as string) || `${clerkId}@placeholder.com`,
+        email: (claims?.["email"] as string)?.trim() || `${clerkId}@placeholder.com`,
+        emailVerified: false,
         avatarUrl: (claims?.["image_url"] as string) || null,
       };
     }
   }
 
+  /** Link an existing verified-email row (e.g., dev->prod Clerk ID migration) to the active clerkId. */
+  async function relinkExistingByEmail(profile: Awaited<ReturnType<typeof fetchClerkProfile>>) {
+    if (!profile.emailVerified || profile.email.endsWith("@placeholder.com")) return null;
+    const [byEmail] = await db
+      .select()
+      .from(usersTable)
+      .where(sql`lower(${usersTable.email}) = ${profile.email.toLowerCase()}`)
+      .limit(1);
+    if (!byEmail) return null;
+
+    const [relinked] = await db
+      .update(usersTable)
+      .set({
+        clerkId,
+        email: profile.email,
+        avatarUrl: profile.avatarUrl ?? byEmail.avatarUrl,
+        ...(byEmail.name === "Aluno" || !byEmail.name ? { name: profile.name } : {}),
+      })
+      .where(eq(usersTable.id, byEmail.id))
+      .returning();
+    return relinked ?? byEmail;
+  }
+
   if (existing.length === 0) {
     const profile = await fetchClerkProfile();
-    const [created] = await db.insert(usersTable).values({ clerkId, ...profile }).returning();
-    const user = await consumeAccessGrant(created!);
+    const relinked = await relinkExistingByEmail(profile);
+    if (relinked) {
+      const user = await consumeAccessGrant(relinked);
+      return res.json(serializeUserProfile(user));
+    }
+
+    const inserted = await db
+      .insert(usersTable)
+      .values({ clerkId, name: profile.name, email: profile.email, avatarUrl: profile.avatarUrl })
+      .onConflictDoNothing()
+      .returning();
+
+    let created = inserted[0];
+    if (!created) {
+      const [retryByClerk] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
+      created = retryByClerk ?? (await relinkExistingByEmail(profile)) ?? undefined;
+    }
+    if (!created) {
+      return res.status(409).json({ error: "Account conflict while provisioning user" });
+    }
+
+    const user = await consumeAccessGrant(created);
     return res.json(serializeUserProfile(user));
   }
 

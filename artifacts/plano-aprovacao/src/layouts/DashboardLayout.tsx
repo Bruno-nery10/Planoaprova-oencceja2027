@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { 
   Home, 
   BookOpen, 
@@ -23,8 +24,10 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useLocation();
   const { signOut } = useClerk();
+  const queryClient = useQueryClient();
   const { data: me } = useGetMe();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+  const [signingOut, setSigningOut] = React.useState(false);
 
   const isAdminKeyMode = !!localStorage.getItem("admin_key") && location.startsWith("/admin");
 
@@ -47,11 +50,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    queryClient.clear();
     if (isAdminKeyMode) {
       localStorage.removeItem("admin_key");
       setLocation("/");
     } else {
-      signOut({ redirectUrl: "/" });
+      void signOut({ redirectUrl: "/" });
     }
   }
 

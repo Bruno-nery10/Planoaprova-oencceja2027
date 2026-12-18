@@ -13,6 +13,11 @@ export interface AiConversationWithMessages {
   title: string;
   /** @nullable */
   professorName?: string | null;
+  waitingFirstQuestionConfirm?: boolean;
+  waitingNextConfirm?: boolean;
+  hasActiveMission?: boolean;
+  /** @nullable */
+  missionStageLabel?: string | null;
   createdAt: Date;
   messages: AiMessage[];
 }

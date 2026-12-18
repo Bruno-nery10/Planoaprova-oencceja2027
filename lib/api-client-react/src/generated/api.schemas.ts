@@ -527,11 +527,18 @@ export interface AiConversation {
   createdAt: string;
 }
 
+/**
+ * @nullable
+ */
+export type AiMessageMetadata = { [key: string]: unknown } | null;
+
 export interface AiMessage {
   id: number;
   conversationId: number;
   role: string;
   content: string;
+  /** @nullable */
+  metadata?: AiMessageMetadata;
   createdAt: string;
 }
 
@@ -541,6 +548,11 @@ export interface AiConversationWithMessages {
   title: string;
   /** @nullable */
   professorName?: string | null;
+  waitingFirstQuestionConfirm?: boolean;
+  waitingNextConfirm?: boolean;
+  hasActiveMission?: boolean;
+  /** @nullable */
+  missionStageLabel?: string | null;
   createdAt: string;
   messages: AiMessage[];
 }

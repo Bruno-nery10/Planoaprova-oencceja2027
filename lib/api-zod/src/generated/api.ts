@@ -20,12 +20,17 @@ export const GetOrCreateAiConversationResponse = zod.object({
   "roomId": zod.number(),
   "title": zod.string(),
   "professorName": zod.string().nullish(),
+  "waitingFirstQuestionConfirm": zod.boolean().optional(),
+  "waitingNextConfirm": zod.boolean().optional(),
+  "hasActiveMission": zod.boolean().optional(),
+  "missionStageLabel": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "messages": zod.array(zod.object({
   "id": zod.number(),
   "conversationId": zod.number(),
   "role": zod.string(),
   "content": zod.string(),
+  "metadata": zod.record(zod.string(), zod.unknown()).nullish(),
   "createdAt": zod.coerce.date()
 }))
 })

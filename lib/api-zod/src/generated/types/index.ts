@@ -27,6 +27,7 @@ export * from './aiConversation';
 export * from './aiConversationWithMessages';
 export * from './aiMessage';
 export * from './aiMessageInput';
+export * from './aiMessageMetadata';
 export * from './alternative';
 export * from './answerInput';
 export * from './answerResult';

@@ -1,5 +1,19 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Send, ChevronDown, Loader2, GraduationCap, Volume2, Square, CheckCircle2, XCircle, Flag, Lock } from "lucide-react";
+import {
+  Send,
+  ChevronDown,
+  Loader2,
+  GraduationCap,
+  Volume2,
+  Square,
+  CheckCircle2,
+  XCircle,
+  Flag,
+  Lock,
+  ArrowRight,
+  Sparkles,
+  HelpCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -29,11 +43,16 @@ interface ValidationMessage {
 
 interface QuestionMessage {
   id: number;
+  questionId?: number;
+  topic?: string;
   role: "question";
   statement: string;
   alternatives: Array<{ key: string; text: string }>;
   questionIndex: number;
   questionTotal: number;
+  selectedKey?: string;
+  correctKey?: string;
+  isCorrect?: boolean;
   createdAt: string;
 }
 
@@ -41,39 +60,216 @@ type Message = ChatMessage | ValidationMessage | QuestionMessage;
 
 type AudioState = "idle" | "loading" | "playing";
 
-// ─── QuestionCard ──────────────────────────────────────────────────────────
+interface RawApiMessage {
+  id: number;
+  role: string;
+  content: string;
+  createdAt: string;
+  metadata?: {
+    type?: string;
+    questionId?: number;
+    topic?: string;
+    statement?: string;
+    alternatives?: Array<{ key: string; text: string }>;
+    questionIndex?: number;
+    questionTotal?: number;
+    selectedKey?: string;
+    correctKey?: string;
+    isCorrect?: boolean;
+  } | null;
+}
 
-function QuestionCard({ msg }: { msg: QuestionMessage }) {
+function mapApiMessages(rawList: RawApiMessage[] | undefined): Message[] {
+  if (!rawList) return [];
+  return rawList.map((m) => {
+    if (m.role === "question" && m.metadata?.alternatives) {
+      return {
+        id: m.id,
+        questionId: m.metadata.questionId,
+        topic: m.metadata.topic,
+        role: "question",
+        statement: m.metadata.statement || m.content,
+        alternatives: m.metadata.alternatives,
+        questionIndex: m.metadata.questionIndex ?? 1,
+        questionTotal: m.metadata.questionTotal ?? 1,
+        selectedKey: m.metadata.selectedKey,
+        correctKey: m.metadata.correctKey,
+        isCorrect: m.metadata.isCorrect,
+        createdAt: m.createdAt,
+      };
+    }
+    return {
+      id: m.id,
+      role: m.role === "user" ? "user" : "assistant",
+      content: m.content,
+      createdAt: m.createdAt,
+    };
+  });
+}
+
+// ─── QuestionCard (interactive clickable alternatives) ───────────────────────
+
+function QuestionCard({
+  msg,
+  isInteractive,
+  pendingKey,
+  onSelectAlternative,
+}: {
+  msg: QuestionMessage;
+  isInteractive: boolean;
+  pendingKey?: string | null;
+  onSelectAlternative: (msg: QuestionMessage, key: string) => void;
+}) {
+  const hasAnswered = Boolean(msg.selectedKey);
+
   return (
     <div className="flex gap-3">
       <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-1">
         <GraduationCap className="w-4 h-4" />
       </div>
-      <div className="flex-1 max-w-[92%] bg-white border border-primary/20 rounded-2xl rounded-tl-sm shadow-sm overflow-hidden">
+      <div className="flex-1 max-w-[94%] sm:max-w-[88%] bg-white border border-primary/20 rounded-2xl rounded-tl-sm shadow-sm overflow-hidden">
         {/* Header */}
-        <div className="px-4 py-2.5 bg-primary/5 border-b border-primary/15 flex items-center gap-2">
+        <div className="px-4 py-2.5 bg-gradient-to-r from-primary/10 to-primary/5 border-b border-primary/15 flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-bold text-primary uppercase tracking-wider">
             📝 Questão {msg.questionIndex} de {msg.questionTotal}
           </span>
+          <div className="flex items-center gap-1.5">
+            {msg.topic && (
+              <Badge variant="secondary" className="text-[10px] px-2 py-0 h-5 font-medium bg-white/80 text-foreground/80 border border-primary/15">
+                {msg.topic}
+              </Badge>
+            )}
+            {hasAnswered && (
+              <Badge
+                className={`text-[10px] px-2 py-0 h-5 font-semibold border-0 ${
+                  msg.isCorrect
+                    ? "bg-emerald-500 text-white"
+                    : "bg-red-500 text-white"
+                }`}
+              >
+                {msg.isCorrect ? "✓ Acertou (+10 pts)" : `✕ Gabarito: ${msg.correctKey}`}
+              </Badge>
+            )}
+          </div>
         </div>
 
         {/* Statement */}
         <div className="px-4 pt-3.5 pb-3">
-          <p className="text-sm text-foreground leading-relaxed">{msg.statement}</p>
+          <p className="text-sm text-foreground leading-relaxed whitespace-pre-line">{msg.statement}</p>
         </div>
 
-        {/* Alternatives — displayed as plain text, not clickable */}
-        <div className="px-4 pb-4 space-y-2">
-          {msg.alternatives.map(alt => (
-            <div key={alt.key} className="flex gap-2.5 items-start">
-              <span className="font-bold text-primary text-sm w-6 shrink-0 mt-0.5">{alt.key})</span>
-              <span className="text-sm text-foreground/90 leading-snug">{alt.text}</span>
-            </div>
-          ))}
+        {/* Interactive Alternatives */}
+        <div className="px-4 pb-3.5 space-y-2">
+          {msg.alternatives.map((alt) => {
+            const isSelected = msg.selectedKey === alt.key;
+            const isCorrectAlt = msg.correctKey === alt.key;
+            const isPending = pendingKey === alt.key;
+
+            let cardClasses =
+              "border-border/70 bg-background text-foreground/90";
+            let badgeClasses =
+              "bg-primary/10 text-primary border-primary/20";
+            let statusTag: string | null = null;
+
+            if (hasAnswered) {
+              if (isCorrectAlt) {
+                cardClasses =
+                  "border-emerald-500 bg-emerald-50/90 text-emerald-950 shadow-xs";
+                badgeClasses = "bg-emerald-500 text-white border-emerald-500";
+                statusTag = isSelected ? "Sua escolha · Correta" : "Resposta correta";
+              } else if (isSelected) {
+                cardClasses =
+                  "border-red-400 bg-red-50/90 text-red-950";
+                badgeClasses = "bg-red-500 text-white border-red-500";
+                statusTag = "Sua escolha";
+              } else {
+                cardClasses =
+                  "border-border/50 bg-muted/30 text-muted-foreground opacity-65";
+                badgeClasses = "bg-muted text-muted-foreground border-border/60";
+              }
+            } else if (isPending) {
+              cardClasses =
+                "border-primary bg-primary/10 text-foreground ring-2 ring-primary/25";
+              badgeClasses = "bg-primary text-primary-foreground border-primary";
+              statusTag = "Enviando...";
+            } else if (isInteractive) {
+              cardClasses =
+                "border-border/80 bg-background hover:border-primary hover:bg-primary/5 hover:shadow-xs active:scale-[0.995] cursor-pointer";
+              badgeClasses =
+                "bg-primary/10 text-primary border-primary/25 group-hover:bg-primary group-hover:text-primary-foreground";
+            } else {
+              cardClasses =
+                "border-border/50 bg-muted/20 text-muted-foreground opacity-70 cursor-default";
+              badgeClasses = "bg-muted text-muted-foreground border-border/50";
+            }
+
+            return (
+              <button
+                key={alt.key}
+                type="button"
+                disabled={!isInteractive || Boolean(pendingKey) || hasAnswered}
+                onClick={() => onSelectAlternative(msg, alt.key)}
+                className={`group w-full text-left flex items-start gap-3 px-3.5 py-2.5 rounded-xl border transition-all duration-150 ${cardClasses}`}
+              >
+                <span
+                  className={`w-6 h-6 rounded-full border text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${badgeClasses}`}
+                >
+                  {isPending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : hasAnswered && isCorrectAlt ? (
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  ) : hasAnswered && isSelected && !isCorrectAlt ? (
+                    <XCircle className="w-3.5 h-3.5" />
+                  ) : (
+                    alt.key
+                  )}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <span className="text-sm leading-snug block">{alt.text}</span>
+                  {statusTag && (
+                    <span
+                      className={`inline-block mt-1 text-[10px] font-semibold uppercase tracking-wide ${
+                        isCorrectAlt
+                          ? "text-emerald-700"
+                          : isSelected
+                          ? "text-red-600"
+                          : "text-primary"
+                      }`}
+                    >
+                      {statusTag}
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="px-4 pb-3 border-t border-dashed border-border/50 pt-2.5">
-          <p className="text-[11px] text-muted-foreground italic">✏️ Digite a letra da sua resposta abaixo</p>
+        {/* Footer status */}
+        <div
+          className={`px-4 py-2.5 border-t text-[11px] flex items-center gap-1.5 ${
+            hasAnswered
+              ? msg.isCorrect
+                ? "bg-emerald-50/70 border-emerald-200/80 text-emerald-800 font-medium"
+                : "bg-amber-50/80 border-amber-200/80 text-amber-900 font-medium"
+              : pendingKey
+              ? "bg-primary/5 border-primary/15 text-primary font-medium"
+              : "bg-muted/20 border-dashed border-border/50 text-muted-foreground"
+          }`}
+        >
+          {hasAnswered ? (
+            msg.isCorrect ? (
+              <span>✅ Excelente! Veja a explicação do professor logo abaixo.</span>
+            ) : (
+              <span>💡 Você marcou {msg.selectedKey} e o gabarito é {msg.correctKey}. Veja a explicação logo abaixo.</span>
+            )
+          ) : pendingKey ? (
+            <span>⏳ Conferindo sua resposta ({pendingKey}) com o professor...</span>
+          ) : isInteractive ? (
+            <span>👆 Toque na alternativa que você acha correta (ou digite a letra abaixo)</span>
+          ) : (
+            <span>Questão do histórico</span>
+          )}
         </div>
       </div>
     </div>
@@ -265,7 +461,7 @@ function StreamingBubble({ content }: { content: string }) {
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
-const QUICK_PROMPTS = [
+const DEFAULT_PROMPTS = [
   "📚 Iniciar Missão do Dia",
   "❓ Me faça uma questão do ENCCEJA",
   "💡 Explique o próximo tópico",
@@ -283,6 +479,10 @@ interface Props {
 export default function ProfessorIA({ roomId, roomName, professorName }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [conversationId, setConversationId] = useState<number | null>(null);
+  const [waitingFirstQuestionConfirm, setWaitingFirstQuestionConfirm] = useState(false);
+  const [waitingNextConfirm, setWaitingNextConfirm] = useState(false);
+  const [missionStageLabel, setMissionStageLabel] = useState<string | null>(null);
+  const [pendingAnswer, setPendingAnswer] = useState<{ messageId: number; key: string } | null>(null);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [streamContent, setStreamContent] = useState("");
@@ -295,6 +495,7 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
   const currentAudioMsgIdRef = useRef<number | null>(null);
   const audioAbortRef = useRef<AbortController | null>(null);
+  const hydratedKeyRef = useRef<string | null>(null);
 
   const { data: me } = useGetMe();
   const hasAudio = me?.planType === "premium" || me?.planType === "legacy";
@@ -303,17 +504,39 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
     query: {
       queryKey: getGetOrCreateAiConversationQueryKey(roomId),
       refetchOnMount: "always",
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     },
   });
 
   const resolvedProfName = professorName || conv?.professorName || "Professor IA";
 
   useEffect(() => {
-    if (conv && !streaming) {
-      setConversationId(conv.id);
-      setMessages((conv.messages as ChatMessage[]) || []);
-    }
-  }, [conv, streaming]);
+    hydratedKeyRef.current = null;
+    setMessages([]);
+    setConversationId(null);
+    setWaitingFirstQuestionConfirm(false);
+    setWaitingNextConfirm(false);
+    setMissionStageLabel(null);
+    setPendingAnswer(null);
+  }, [roomId]);
+
+  useEffect(() => {
+    if (!conv || streaming) return;
+    const key = `${roomId}:${conv.id}`;
+    if (hydratedKeyRef.current === key) return;
+    hydratedKeyRef.current = key;
+    setConversationId(conv.id);
+    setMessages(mapApiMessages(conv.messages as RawApiMessage[]));
+    const convFlags = conv as {
+      waitingFirstQuestionConfirm?: boolean;
+      waitingNextConfirm?: boolean;
+      missionStageLabel?: string | null;
+    };
+    setWaitingFirstQuestionConfirm(Boolean(convFlags.waitingFirstQuestionConfirm));
+    setWaitingNextConfirm(Boolean(convFlags.waitingNextConfirm));
+    setMissionStageLabel(convFlags.missionStageLabel ?? null);
+  }, [conv, roomId, streaming]);
 
   const scrollToBottom = useCallback((smooth = true) => {
     const el = scrollRef.current;
@@ -390,7 +613,10 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
     }
   }, [stopAudio, hasAudio]);
 
-  const sendMessage = useCallback(async (text: string) => {
+  const sendMessage = useCallback(async (
+    text: string,
+    options?: { targetQuestionMsgId?: number }
+  ) => {
     if (!conversationId || !text.trim() || streaming) return;
 
     const userMsg: ChatMessage = {
@@ -412,6 +638,7 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
     let fullContent = "";
     let pendingQuestion: QuestionMessage | null = null;
     let doneReceived = false;
+    let validationMatchedQuestion = false;
 
     try {
       const res = await fetch(`/api/ai/conversations/${conversationId}/messages`, {
@@ -428,6 +655,7 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
           if (errBody?.code === "PLAN_LIMIT") {
             emitPaywall("limit");
             setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
+            setPendingAnswer(null);
             return;
           }
         }
@@ -454,38 +682,81 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
           try {
             const data = JSON.parse(line.slice(6));
 
-            // ── Validation event (server-computed, shown BEFORE AI text) ──
-            // Single source of truth for correct/incorrect. AI never decides this.
+            // ── Validation event (server-computed, updates QuestionCard in-place) ──
             if (data.validation) {
               const v = data.validation as {
-                selected: string; correct: string; isCorrect: boolean;
-                questionIndex: number; questionTotal: number;
+                questionId?: number;
+                selected: string;
+                correct: string;
+                isCorrect: boolean;
+                questionIndex: number;
+                questionTotal: number;
               };
-              const validationMsg: ValidationMessage = {
-                id: Date.now() + Math.random(),
-                role: "validation",
-                selected: v.selected,
-                correct: v.correct,
-                isCorrect: v.isCorrect,
-                questionIndex: v.questionIndex,
-                questionTotal: v.questionTotal,
-                createdAt: new Date().toISOString(),
-              };
-              setMessages(prev => [...prev, validationMsg]);
+              setPendingAnswer(null);
+              setMessages((prev) => {
+                let targetIdx = -1;
+                if (options?.targetQuestionMsgId) {
+                  targetIdx = prev.findIndex((m) => m.id === options.targetQuestionMsgId);
+                }
+                if (targetIdx < 0 && v.questionId) {
+                  for (let i = prev.length - 1; i >= 0; i--) {
+                    const m = prev[i];
+                    if (m.role === "question" && m.questionId === v.questionId && !m.selectedKey) {
+                      targetIdx = i;
+                      break;
+                    }
+                  }
+                }
+                if (targetIdx < 0) {
+                  for (let i = prev.length - 1; i >= 0; i--) {
+                    const m = prev[i];
+                    if (m.role === "question" && !m.selectedKey) {
+                      targetIdx = i;
+                      break;
+                    }
+                  }
+                }
+                if (targetIdx >= 0) {
+                  validationMatchedQuestion = true;
+                  const next = [...prev];
+                  const q = next[targetIdx] as QuestionMessage;
+                  next[targetIdx] = {
+                    ...q,
+                    selectedKey: v.selected,
+                    correctKey: v.correct,
+                    isCorrect: v.isCorrect,
+                  };
+                  return next;
+                }
+                const validationMsg: ValidationMessage = {
+                  id: Date.now() + Math.random(),
+                  role: "validation",
+                  selected: v.selected,
+                  correct: v.correct,
+                  isCorrect: v.isCorrect,
+                  questionIndex: v.questionIndex,
+                  questionTotal: v.questionTotal,
+                  createdAt: new Date().toISOString(),
+                };
+                return [...prev, validationMsg];
+              });
+              void validationMatchedQuestion;
             }
 
-            // ── Question event — buffered, shown AFTER the AI message ──
-            // Server emits this BEFORE the AI stream so it is guaranteed to arrive
-            // even if the connection drops mid-stream. We buffer it here and
-            // schedule display in the `done` handler (2s after AI text ends).
+            // ── Question event — buffered, shown right after the AI message ──
             if (data.question) {
               const q = data.question as {
-                id: number; statement: string;
+                id: number;
+                topic?: string;
+                statement: string;
                 alternatives: Array<{ key: string; text: string }>;
-                questionIndex: number; questionTotal: number;
+                questionIndex: number;
+                questionTotal: number;
               };
               pendingQuestion = {
                 id: Date.now() + Math.random(),
+                questionId: q.id,
+                topic: q.topic,
                 role: "question",
                 statement: q.statement,
                 alternatives: q.alternatives,
@@ -511,18 +782,23 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
                 content: fullContent,
                 createdAt: new Date().toISOString(),
               };
-              // Capture question NOW before clearing — fixes closure bug where
-              // pendingQuestion = null would run before React's updater executes.
-              const questionToShow = pendingQuestion;
+              const questionToShow = pendingQuestion
+                ? { ...pendingQuestion, id: data.questionMessageId ?? pendingQuestion.id }
+                : null;
               pendingQuestion = null;
               setStreamContent("");
-              // AI message appears immediately
+              setWaitingFirstQuestionConfirm(Boolean(data.waitingFirstQuestionConfirm));
+              setWaitingNextConfirm(Boolean(data.waitingNextConfirm));
+              if (data.missionEnded) {
+                setMissionStageLabel(null);
+              } else if (data.missionStageLabel !== undefined) {
+                setMissionStageLabel(data.missionStageLabel ?? null);
+              }
               setMessages(prev => [...prev, assistantMsg]);
-              // Question card appears 2 seconds later — natural pacing, student reads first
               if (questionToShow) {
                 setTimeout(() => {
                   setMessages(prev => [...prev, questionToShow]);
-                }, 2000);
+                }, 350);
               }
             }
           } catch {}
@@ -543,9 +819,7 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
       setIsTyping(false);
       setStreaming(false);
       setStreamContent("");
-      // Fallback: if the stream closed before the `done` event was received but
-      // the server already sent the question event (which arrives before the AI stream),
-      // still show both the AI message and the question card so nothing is lost.
+      setPendingAnswer(null);
       if (!doneReceived && fullContent && pendingQuestion) {
         const q = pendingQuestion;
         setMessages(prev => [
@@ -554,11 +828,20 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
         ]);
         setTimeout(() => {
           setMessages(prev => [...prev, q]);
-        }, 2000);
+        }, 350);
       }
       textareaRef.current?.focus();
     }
   }, [conversationId, streaming, stopAudio]);
+
+  const handleSelectAlternative = useCallback(
+    (msg: QuestionMessage, key: string) => {
+      if (streaming || msg.selectedKey || pendingAnswer) return;
+      setPendingAnswer({ messageId: msg.id, key });
+      void sendMessage(`Alternativa ${key}`, { targetQuestionMsgId: msg.id });
+    },
+    [streaming, pendingAnswer, sendMessage]
+  );
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -578,6 +861,35 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
 
   const isEmpty = messages.length === 0 && !isTyping && !streamContent;
 
+  let activeQuestionMsgId: number | null = null;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role === "question") {
+      if (!m.selectedKey) activeQuestionMsgId = m.id;
+      break;
+    }
+  }
+
+  const quickPrompts = activeQuestionMsgId
+    ? [
+        "💡 Me dê uma dica",
+        "❓ Pular para outra questão",
+        "🔁 Revisar o que aprendi",
+      ]
+    : waitingFirstQuestionConfirm
+    ? [
+        "▶️ Estou pronto, mandar Questão 1",
+        "💡 Me dê outro exemplo",
+        "🔁 Revisar o que aprendi",
+      ]
+    : waitingNextConfirm
+    ? [
+        "➡️ Próxima questão",
+        "💡 Explique o próximo tópico",
+        "🔁 Revisar o que aprendi",
+      ]
+    : DEFAULT_PROMPTS;
+
   return (
     <div className="flex flex-col h-[calc(100svh-200px)] min-h-[380px] md:h-[700px] bg-background rounded-2xl border-0 shadow-sm overflow-hidden">
       {/* Header */}
@@ -592,11 +904,16 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
           </div>
         </div>
         <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
+          {missionStageLabel && (
+            <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-primary/10 text-primary border-primary/20 hidden sm:inline-flex">
+              {missionStageLabel}
+            </Badge>
+          )}
           <Badge variant="outline" className="text-[10px] px-1.5 md:px-2 py-0.5 text-emerald-600 border-emerald-200 bg-emerald-50 hidden sm:flex">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block mr-1" />
             Online
           </Badge>
-          {messages.some(m => m.role === "question") && !streaming && (
+          {(activeQuestionMsgId !== null || waitingNextConfirm || waitingFirstQuestionConfirm) && !streaming && (
             <Button
               variant="outline"
               size="sm"
@@ -630,7 +947,7 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
               </p>
             </div>
             <div className="grid grid-cols-1 gap-2 w-full max-w-sm">
-              {QUICK_PROMPTS.map(p => (
+              {quickPrompts.map(p => (
                 <Button
                   key={p}
                   variant="outline"
@@ -649,7 +966,17 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
                 return <ValidationBubble key={msg.id} msg={msg} />;
               }
               if (msg.role === "question") {
-                return <QuestionCard key={msg.id} msg={msg} />;
+                const isInteractive = msg.id === activeQuestionMsgId && !msg.selectedKey && !streaming;
+                const cardPendingKey = pendingAnswer?.messageId === msg.id ? pendingAnswer.key : null;
+                return (
+                  <QuestionCard
+                    key={msg.id}
+                    msg={msg}
+                    isInteractive={isInteractive}
+                    pendingKey={cardPendingKey}
+                    onSelectAlternative={handleSelectAlternative}
+                  />
+                );
               }
               return (
                 <MessageBubble
@@ -664,6 +991,66 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
             })}
             {isTyping && !streamContent && <TypingIndicator />}
             {streamContent && <StreamingBubble content={streamContent} />}
+            {waitingFirstQuestionConfirm && !streaming && !isTyping && (
+              <div className="pl-11 flex flex-wrap items-center gap-2 pt-1">
+                <Button
+                  size="sm"
+                  className="h-8 rounded-full text-xs font-semibold shadow-xs"
+                  onClick={() => sendMessage("Estou pronto, pode mandar a Questão 1")}
+                >
+                  <ArrowRight className="w-3.5 h-3.5 mr-1" />
+                  Começar Questão 1
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-full text-xs"
+                  onClick={() => sendMessage("Pode me explicar com outro exemplo simples antes da questão?")}
+                >
+                  <Sparkles className="w-3.5 h-3.5 mr-1 text-primary" />
+                  Me dê outro exemplo
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 rounded-full text-xs text-muted-foreground hover:text-red-600"
+                  onClick={() => sendMessage("encerrar missão e ver relatório")}
+                >
+                  <HelpCircle className="w-3.5 h-3.5 mr-1" />
+                  Encerrar missão
+                </Button>
+              </div>
+            )}
+            {waitingNextConfirm && !streaming && !isTyping && (
+              <div className="pl-11 flex flex-wrap items-center gap-2 pt-1">
+                <Button
+                  size="sm"
+                  className="h-8 rounded-full text-xs font-semibold shadow-xs"
+                  onClick={() => sendMessage("Próxima questão")}
+                >
+                  <ArrowRight className="w-3.5 h-3.5 mr-1" />
+                  Próxima questão
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-full text-xs"
+                  onClick={() => sendMessage("Pode explicar melhor esse conteúdo?")}
+                >
+                  <Sparkles className="w-3.5 h-3.5 mr-1 text-primary" />
+                  Explicar melhor
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 rounded-full text-xs text-muted-foreground hover:text-red-600"
+                  onClick={() => sendMessage("encerrar missão e ver relatório")}
+                >
+                  <HelpCircle className="w-3.5 h-3.5 mr-1" />
+                  Encerrar missão
+                </Button>
+              </div>
+            )}
           </>
         )}
 
@@ -680,7 +1067,7 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
       {/* Quick prompts (when conversation started) */}
       {!isEmpty && (
         <div className="px-4 py-2 border-t bg-muted/30 flex gap-2 overflow-x-auto shrink-0">
-          {QUICK_PROMPTS.map(p => (
+          {quickPrompts.map(p => (
             <button
               key={p}
               onClick={() => sendMessage(p)}

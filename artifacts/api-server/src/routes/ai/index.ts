@@ -10,7 +10,7 @@ import {
   questionsTable,
   missionSessionsTable,
 } from "@workspace/db";
-import { eq, and, desc, inArray, sql } from "drizzle-orm";
+import { eq, and, asc, desc, inArray, sql } from "drizzle-orm";
 import OpenAI from "openai";
 import {
   ESSENTIAL_MONTHLY_LIMITS,
@@ -24,6 +24,7 @@ import {
   buildSpecializedSystemPrompt,
   getProfessorForRoom,
 } from "../../services/professorService";
+import { planAdaptiveMission, type AdaptiveMissionPlan } from "../../services/missionPlanner";
 
 const router = Router();
 
@@ -51,10 +52,15 @@ type MissionQuestion = {
 
 type MissionData = {
   questionIds: number[];
-  currentIndex: number;         // which question is currently active (0-indexed)
-  waitingNextConfirm?: boolean; // true after explanation — waiting for student to ask for next Q
-  score: number;                // accumulated points (10 per correct answer)
-  correctCount: number;         // how many correct answers so far
+  currentIndex: number;                 // which question is currently active (0-indexed)
+  waitingFirstQuestionConfirm?: boolean; // true right after Guided Mission intro — teaches Step 1 before emitting Q1
+  waitingNextConfirm?: boolean;         // true after explanation — waiting for student to ask for next Q
+  stage?: 1 | 2 | 3;
+  stageLabel?: string;
+  missionNumber?: number;
+  focusTopic?: string;
+  score: number;                        // accumulated points (10 per correct answer)
+  correctCount: number;                 // how many correct answers so far
 };
 
 // ─── Curriculum by room keywords ─────────────────────────────────────────────
@@ -193,17 +199,32 @@ async function saveMissionSession(
   });
 }
 
-/** Returns true if the student message is asking to start the daily mission. */
+/** Returns true when student explicitly starts a guided Daily Mission. */
+function isGuidedMissionStart(text: string): boolean {
+  const t = text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  return t.includes("missao do dia") || t.includes("iniciar missao") || /^missao[!?.]*$/.test(t.trim());
+}
+
+/** Returns true if the student message is asking to start or receive a question. */
 function isMissionTrigger(text: string): boolean {
   const t = text
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
   return (
+    isGuidedMissionStart(text) ||
     t.includes("missao") ||
     t.includes("iniciar") ||
-    t.includes("comec") ||
-    t.includes("me faca uma questao")
+    t.includes("me faca uma questao") ||
+    t.includes("quero uma questao") ||
+    t.includes("faz uma questao") ||
+    t.includes("manda uma questao") ||
+    t.includes("outra questao") ||
+    t.includes("proxima questao") ||
+    t.includes("praticar quest")
   );
 }
 
@@ -468,11 +489,12 @@ router.get("/ai/rooms/:roomId/conversation", async (req, res) => {
       .select()
       .from(messages)
       .where(eq(messages.conversationId, conv.id))
-      .orderBy(messages.createdAt);
+      .orderBy(asc(messages.createdAt), asc(messages.id));
 
     const professor = await getProfessorForRoom(room);
     const profShortName = professor.name.split("—")[0].trim() || professor.name;
     const firstName = (user.name || "aluno").trim().split(/\s+/)[0] || "aluno";
+    const missionData = conv.metadata as MissionData | null;
 
     if (msgs.length === 0) {
       const topicsList = professor.curriculumTopics.slice(0, 3).join(", ");
@@ -495,17 +517,33 @@ router.get("/ai/rooms/:roomId/conversation", async (req, res) => {
           break;
         }
       }
-      const assistantAfterLastUser =
-        lastUserIdx >= 0
-          ? msgs.slice(lastUserIdx + 1).filter((m) => m.role === "assistant").length
-          : 0;
+      const afterLastUser = lastUserIdx >= 0 ? msgs.slice(lastUserIdx + 1) : [];
+      const assistantAfterLastUser = afterLastUser.filter((m) => m.role === "assistant").length;
+      const hasUnansweredQuestionCard = afterLastUser.some((m) => {
+        if (m.role !== "question") return false;
+        const meta = m.metadata as { selectedKey?: string } | null;
+        return !meta?.selectedKey;
+      });
+      const hasPendingMissionQuestion = Boolean(
+        missionData?.questionIds?.length &&
+        !missionData.waitingNextConfirm &&
+        missionData.currentIndex < missionData.questionIds.length
+      );
       const lastMsg = msgs[msgs.length - 1];
       const elapsedMs = lastMsg ? Date.now() - new Date(lastMsg.createdAt).getTime() : 0;
 
-      // Only greet on return after real prior activity and at least 20s since last reply,
-      // and never stack consecutive return greetings if the student hasn't replied yet.
-      if (lastUserIdx >= 0 && assistantAfterLastUser === 1 && elapsedMs >= 20_000 && !isTrialExpired(user)) {
+      // Only send a return greeting after genuine absence (>= 30 minutes), never while
+      // an interactive question is awaiting an answer, and never stacked consecutively.
+      if (
+        lastUserIdx >= 0 &&
+        assistantAfterLastUser === 1 &&
+        !hasUnansweredQuestionCard &&
+        !hasPendingMissionQuestion &&
+        elapsedMs >= 30 * 60_000 &&
+        !isTrialExpired(user)
+      ) {
         const recentSnippet = msgs
+          .filter((m) => m.role === "user" || m.role === "assistant")
           .slice(-6)
           .map((m) => `${m.role === "user" ? firstName : profShortName}: ${m.content.slice(0, 260)}`)
           .join("\n");
@@ -516,19 +554,18 @@ router.get("/ai/rooms/:roomId/conversation", async (req, res) => {
           const completion = await getOpenAI().chat.completions.create({
             model: "gpt-4o-mini",
             temperature: 0.45,
-            max_tokens: 180,
+            max_tokens: 150,
             messages: [
               {
                 role: "system",
                 content:
                   `Você é ${profShortName}, professor(a) de ${room.name} para o ENCCEJA 2027. ` +
-                  `O aluno ${firstName} acabou de entrar novamente na sala de aula após uma pausa. ` +
+                  `O aluno ${firstName} voltou à sala após uma pausa longa. ` +
                   `Regras obrigatórias:\n` +
                   `- NÃO se apresente novamente (vocês já se conhecem).\n` +
+                  `- NUNCA repita enunciados, alternativas ou perguntas já feitas no histórico.\n` +
                   `- Cumprimente ${firstName} pelo primeiro nome de forma natural e acolhedora.\n` +
-                  `- Pergunte como ele(a) está indo nos estudos.\n` +
-                  `- Retome brevemente o assunto/ponto exatamente de onde pararam nas últimas mensagens do histórico.\n` +
-                  `- Seja conciso (2 a 3 frases curtas) e convide para continuar.`,
+                  `- Pergunte como ele(a) está indo e convide a continuar de onde pararam em 2 frases curtas.`,
               },
               {
                 role: "user",
@@ -550,7 +587,17 @@ router.get("/ai/rooms/:roomId/conversation", async (req, res) => {
       }
     }
 
-    return res.json({ ...conv, professorName: profShortName, messages: msgs });
+    return res.json({
+      ...conv,
+      professorName: profShortName,
+      waitingFirstQuestionConfirm: Boolean(missionData?.waitingFirstQuestionConfirm),
+      waitingNextConfirm: Boolean(missionData?.waitingNextConfirm),
+      hasActiveMission: Boolean(
+        missionData?.questionIds?.length && missionData.currentIndex < missionData.questionIds.length
+      ),
+      missionStageLabel: missionData?.stageLabel ?? null,
+      messages: msgs,
+    });
   } catch (err) {
     req.log.error(err);
     return res.status(500).json({ error: "Erro interno" });
@@ -641,69 +688,109 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
       topics: room.topics,
     });
 
+    // ── Load conversation history & previously asked questions ─────────────
+    const historyRows = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.conversationId, convId))
+      .orderBy(desc(messages.createdAt), desc(messages.id))
+      .limit(25);
+    historyRows.reverse();
+
+    const priorQuestionMsgs = await db
+      .select({ metadata: messages.metadata })
+      .from(messages)
+      .where(and(eq(messages.conversationId, convId), eq(messages.role, "question")));
+    const shownInChatIds = new Set<number>();
+    for (const row of priorQuestionMsgs) {
+      const qId = (row.metadata as { questionId?: number } | null)?.questionId;
+      if (typeof qId === "number") shownInChatIds.add(qId);
+    }
+
     // ── Mission state management ───────────────────────────────────────────
     let missionData = (conv.metadata as MissionData | null);
     let missionQuestions: MissionQuestion[] = [];
     let updatedMissionData = missionData;
+    let plannedMission: AdaptiveMissionPlan | null = null;
 
     // Question rendered directly in the frontend — the AI never writes question text.
-    // Set when a mission starts (Q1) or when an answer is validated (next Q).
+    // Set when Q1 starts immediately (quick question), skips to next unseen Q, or advances on confirm.
     let questionToEmit: {
       id: number;
+      topic: string;
       statement: string;
       alternatives: Array<{ key: string; text: string }>;
       questionIndex: number;
       questionTotal: number;
     } | null = null;
 
-    const triggeringMission = isMissionTrigger(content);
+    const hasActiveMission = Boolean(
+      missionData?.questionIds?.length && missionData.currentIndex < missionData.questionIds.length
+    );
+    const guidedMissionStart = isGuidedMissionStart(content);
+    const explicitTrigger = isMissionTrigger(content);
+    const lastAssistantMsg = [...historyRows].reverse().find(m => m.role === "assistant");
+    const lastAssistantOfferedQuestion = Boolean(
+      lastAssistantMsg &&
+      /quest[aã]o|quest[oõ]es|exerc[ií]cio|miss[aã]o|primeiro passo|come[cç]ar/i.test(lastAssistantMsg.content)
+    );
+
+    // Waiting for Step 0 confirmation ("Pronto para a Questão 1?") takes priority over starting a new mission.
+    const isRespondingToFirstStepGate = Boolean(
+      hasActiveMission && missionData?.waitingFirstQuestionConfirm && !guidedMissionStart
+    );
+
+    const triggeringMission =
+      !isRespondingToFirstStepGate &&
+      (guidedMissionStart ||
+        (!hasActiveMission && (explicitTrigger || (isConfirmation(content) && lastAssistantOfferedQuestion))));
 
     if (triggeringMission) {
-      // Start a new mission: pool questions from ALL rooms with the same subject
-      // (combines EF + EM for variety, targeting up to 30 questions)
-      const answeredIds = new Set(answers.map(a => a.questionId));
-      const subjectRooms = await db
-        .select({ id: roomsTable.id })
-        .from(roomsTable)
-        .where(eq(roomsTable.subject, room.subject));
-      const subjectRoomIds = subjectRooms.map(r => r.id);
-      const allRoomQuestions = await db
-        .select()
-        .from(questionsTable)
-        .where(and(inArray(questionsTable.roomId, subjectRoomIds), eq(questionsTable.reviewStatus, "confirmed")));
+      // Plan an adaptive 3-to-5-question progressive micro-mission based on student history
+      plannedMission = await planAdaptiveMission({
+        userId: user.id,
+        room: { id: room.id, name: room.name, subject: room.subject, level: room.level },
+        shownInChatIds,
+      });
 
-      const unanswered = allRoomQuestions.filter(q => !answeredIds.has(q.id));
-      const answered = allRoomQuestions.filter(q => answeredIds.has(q.id));
-      const pool = [...shuffleArray(unanswered), ...shuffleArray(answered)];
-      const picked = pool.slice(0, 30);
-
-      if (picked.length > 0) {
+      if (plannedMission && plannedMission.questions.length > 0) {
+        const startWithStepZeroLesson = guidedMissionStart;
         updatedMissionData = {
-          questionIds: picked.map(q => q.id),
+          questionIds: plannedMission.questions.map((q) => q.id),
           currentIndex: 0,
+          waitingFirstQuestionConfirm: startWithStepZeroLesson,
+          waitingNextConfirm: false,
+          stage: plannedMission.stage,
+          stageLabel: `${plannedMission.stageLabel} · Missão ${plannedMission.missionNumber}`,
+          missionNumber: plannedMission.missionNumber,
+          focusTopic: plannedMission.focusTopic,
           score: 0,
           correctCount: 0,
         };
         await db.update(conversations)
           .set({ metadata: updatedMissionData })
           .where(eq(conversations.id, convId));
-        missionQuestions = picked.map(q => ({
+
+        missionQuestions = plannedMission.questions.map((q) => ({
           id: q.id,
           topic: q.topic,
           statement: q.statement,
-          alternatives: q.alternatives as Array<{ key: string; text: string }>,
+          alternatives: q.alternatives,
           correctKey: q.correctKey,
           explanation: q.explanation,
         }));
 
-        // Emit Question 1 to the frontend after the AI intro text
-        questionToEmit = {
-          id: missionQuestions[0].id,
-          statement: missionQuestions[0].statement,
-          alternatives: missionQuestions[0].alternatives,
-          questionIndex: 1,
-          questionTotal: missionQuestions.length,
-        };
+        // Quick question triggers emit Q1 immediately; Guided Mission teaches Step 1 first!
+        if (!startWithStepZeroLesson) {
+          questionToEmit = {
+            id: missionQuestions[0].id,
+            topic: missionQuestions[0].topic,
+            statement: missionQuestions[0].statement,
+            alternatives: missionQuestions[0].alternatives,
+            questionIndex: 1,
+            questionTotal: missionQuestions.length,
+          };
+        }
       }
     } else if (missionData?.questionIds?.length) {
       // Load existing mission questions from DB (fresh fetch ensures correct data)
@@ -736,14 +823,16 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
       !triggeringMission &&
       isEndTrigger(content) &&
       !!currentMission &&
-      currentMission.currentIndex > 0 &&
       missionQuestions.length > 0
     );
     if (isEnd) {
-      // Save session to DB silently — no report card shown in chat
-      await saveMissionSession(String(user.id), conv.roomId, room.subject, currentMission).catch(() => {});
+      // Save session to DB silently when at least 1 question was answered
+      if (currentMission.currentIndex > 0) {
+        await saveMissionSession(String(user.id), conv.roomId, room.subject, currentMission).catch(() => {});
+      }
       // Reset mission data so student can start fresh next time
       await db.update(conversations).set({ metadata: null }).where(eq(conversations.id, convId));
+      updatedMissionData = null;
       enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
 O aluno encerrou a missão após ${currentMission.currentIndex} questão(ões). Desempenho salvo no Histórico de Missões.
 Diga uma mensagem de encerramento motivadora em 2-3 linhas, seguindo este roteiro:
@@ -762,16 +851,57 @@ Mensagem do aluno: ${content.trim()}`;
     if (
       !isEnd &&
       !triggeringMission &&
+      currentMission?.waitingFirstQuestionConfirm === true &&
+      missionQuestions.length > 0
+    ) {
+      waitingConfirmHandled = true;
+      if (isConfirmation(content) || explicitTrigger) {
+        // Student finished reading Step 1 mini-lesson and confirmed → show Q1!
+        questionToEmit = {
+          id: missionQuestions[0].id,
+          topic: missionQuestions[0].topic,
+          statement: missionQuestions[0].statement,
+          alternatives: missionQuestions[0].alternatives,
+          questionIndex: 1,
+          questionTotal: missionQuestions.length,
+        };
+        updatedMissionData = { ...currentMission, waitingFirstQuestionConfirm: false };
+        await db.update(conversations)
+          .set({ metadata: updatedMissionData })
+          .where(eq(conversations.id, convId));
+
+        enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
+O aluno confirmou que entendeu o passo inicial e está pronto para a Questão 1 de ${missionQuestions.length}.
+O sistema exibirá o card da Questão 1 (${missionQuestions[0].topic}) automaticamente logo após sua mensagem.
+Diga apenas 1 frase curta e motivadora ("Perfeito! Vamos colocar em prática com a 1ª questão:").
+NÃO escreva o enunciado nem as alternativas.
+[FIM DA INSTRUÇÃO]
+
+Mensagem do aluno: ${content.trim()}`;
+      } else {
+        // Student asked for another example or clarification before Q1 — explain more and keep gate open
+        enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
+O aluno ainda está na explicação inicial do tópico "${missionQuestions[0].topic}" (${currentMission.stageLabel ?? "Nível Básico"}) antes da Questão 1.
+Explique com um NOVO exemplo bem simples do dia a dia (sem pressa, passo a passo, linguagem acessível) e pergunte se agora ele está pronto para fazer a Questão 1.
+NÃO escreva enunciado nem alternativas da questão ainda.
+[FIM DA INSTRUÇÃO]
+
+Dúvida do aluno: ${content.trim()}`;
+      }
+    } else if (
+      !isEnd &&
+      !triggeringMission &&
       currentMission?.waitingNextConfirm === true &&
       missionQuestions.length > 0
     ) {
       waitingConfirmHandled = true;
       const nextIndex = currentMission.currentIndex; // already advanced during validation
 
-      if (isConfirmation(content) && nextIndex < missionQuestions.length) {
+      if ((isConfirmation(content) || explicitTrigger) && nextIndex < missionQuestions.length) {
         // Student confirmed → schedule next question for SSE emission
         questionToEmit = {
           id: missionQuestions[nextIndex].id,
+          topic: missionQuestions[nextIndex].topic,
           statement: missionQuestions[nextIndex].statement,
           alternatives: missionQuestions[nextIndex].alternatives,
           questionIndex: nextIndex + 1,
@@ -785,35 +915,104 @@ Mensagem do aluno: ${content.trim()}`;
 
         enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
 O aluno confirmou que quer continuar para a próxima questão.
-O sistema exibirá a Questão ${nextIndex + 1} de ${missionQuestions.length} automaticamente após sua mensagem.
-Diga algo curto e motivador em 1 linha, como "Ótimo! Vamos lá!" ou "Perfeito! Questão ${nextIndex + 1} chegando!".
+O sistema exibirá a Questão ${nextIndex + 1} de ${missionQuestions.length} (${missionQuestions[nextIndex].topic}) automaticamente após sua mensagem.
+Diga algo curto e motivador em 1 linha, como "Ótimo! Vamos para o passo ${nextIndex + 1}!" ou "Perfeito! Questão ${nextIndex + 1} chegando!".
 NÃO escreva o enunciado, NÃO liste alternativas.
 [FIM DA INSTRUÇÃO]
 
 Mensagem do aluno: ${content.trim()}`;
       }
       // else: student asked something else — AI responds naturally, waitingNextConfirm stays
-    }
+    } else if (
+      !isEnd &&
+      !triggeringMission &&
+      explicitTrigger &&
+      hasActiveMission &&
+      currentMission &&
+      !currentMission.waitingNextConfirm &&
+      missionQuestions.length > 0
+    ) {
+      // Student clicked "Me faça uma questão" / "Pular" while a mission is already active without waitingNextConfirm.
+      // Never repeat a question card already shown in this chat; advance to the next unseen one.
+      waitingConfirmHandled = true;
+      let targetIdx = currentMission.currentIndex;
+      if (shownInChatIds.has(missionQuestions[targetIdx]?.id ?? -1)) {
+        const nextUnseen = missionQuestions.findIndex((q, idx) => idx > targetIdx && !shownInChatIds.has(q.id));
+        targetIdx = nextUnseen >= 0 ? nextUnseen : Math.min(targetIdx + 1, missionQuestions.length - 1);
+      }
+      const nextQ = missionQuestions[targetIdx];
+      if (nextQ) {
+        questionToEmit = {
+          id: nextQ.id,
+          topic: nextQ.topic,
+          statement: nextQ.statement,
+          alternatives: nextQ.alternatives,
+          questionIndex: targetIdx + 1,
+          questionTotal: missionQuestions.length,
+        };
+        updatedMissionData = { ...currentMission, currentIndex: targetIdx, waitingNextConfirm: false };
+        await db.update(conversations)
+          .set({ metadata: updatedMissionData })
+          .where(eq(conversations.id, convId));
 
-    // Inject mission-start instructions: AI presents only a theme intro, never the question
-    if (triggeringMission && missionQuestions.length > 0) {
-      enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
-Nova missão iniciada com ${missionQuestions.length} questões do banco de dados.
-Tópico da 1ª questão: ${missionQuestions[0].topic}
-O sistema exibirá a questão automaticamente após sua mensagem — NÃO a escreva.
-
-TAREFA AGORA:
-- Apresente o tema "${missionQuestions[0].topic}" em 2-3 linhas motivadoras
-- Termine com algo como: "Aqui está a sua primeira questão:" ou "Vamos lá!"
-- NÃO copie enunciado, NÃO liste alternativas — o sistema cuida disso
+        enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
+O aluno pediu uma nova questão do ENCCEJA.
+Tópico da questão: ${nextQ.topic}.
+O sistema exibirá o card interativo da questão automaticamente após sua mensagem — NÃO escreva o enunciado nem as alternativas.
+Diga algo curto e motivador em 1 linha apresentando o tema.
 [FIM DA INSTRUÇÃO]
 
 Mensagem do aluno: ${content.trim()}`;
+      }
+    }
+
+    // Inject mission-start instructions grounded in the student's actual history
+    if (triggeringMission && missionQuestions.length > 0) {
+      const ctx = plannedMission?.studentContext;
+      const stageLabel = plannedMission?.stageLabel ?? "Nível Básico";
+      const missionNum = plannedMission?.missionNumber ?? 1;
+      const firstTopic = missionQuestions[0].topic;
+      const isBeginner = !ctx || (ctx.completedMissions === 0 && ctx.totalAnsweredInRoom < 5);
+
+      if (guidedMissionStart) {
+        const historySummary = isBeginner
+          ? `O aluno está COMEÇANDO agora em ${room.name} (0 missões concluídas). Comece pelo básico absoluto, acolhedor e sem pular etapas.`
+          : `Histórico do aluno em ${room.name}: ${ctx.completedMissions} missão(ões) concluída(s), ${ctx.totalAnsweredInRoom} questões respondidas, ${ctx.correctRateInRoom}% de acerto${
+              ctx.weakTopics.length > 0 ? `, precisando reforçar: ${ctx.weakTopics.join(", ")}` : ""
+            }.`;
+
+        enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
+Você iniciou a **Missão ${missionNum} · ${stageLabel}** com ${missionQuestions.length} passos práticos (pequena missão adaptativa).
+${historySummary}
+Foco inicial desta missão: "${firstTopic}" (preparando para o nível da 1ª questão sem mostrar a questão ainda).
+
+TAREFA AGORA (PASSO A PASSO PEDAGÓGICO — NÃO EXIBA A QUESTÃO AINDA):
+1. Reconheça o momento atual do aluno com base no histórico acima e explique brevemente o plano desta missão: "${stageLabel} em ${missionQuestions.length} questões sobre ${firstTopic}".
+2. Dê uma **mini-aula inicial curta e prática** (4 a 6 linhas) explicando a ideia essencial de "${firstTopic}" com **1 exemplo simples do cotidiano**, para ele entender antes de responder.
+3. NÃO escreva enunciado nem alternativas (A/B/C/D) — a Questão 1 só será exibida quando o aluno confirmar.
+4. Termine perguntando de forma encorajadora: "Ficou claro esse primeiro passo? Quando estiver pronto, clique em **Começar Questão 1** ou responda **sim**!"
+[FIM DA INSTRUÇÃO]
+
+Mensagem do aluno: ${content.trim()}`;
+      } else {
+        enrichedContent = `[INSTRUÇÃO DO SISTEMA — NÃO EXIBIR]
+Nova micro-missão adaptativa (${stageLabel}, ${missionQuestions.length} questões).
+Tópico da 1ª questão: ${firstTopic}
+O sistema exibirá o card da Questão 1 automaticamente após sua mensagem — NÃO escreva enunciado nem alternativas.
+
+TAREFA AGORA:
+- Apresente o tema "${firstTopic}" (${stageLabel}) em 2 linhas motivadoras e dê 1 dica rápida de raciocínio.
+- Termine com: "Aqui está a sua 1ª questão:"
+[FIM DA INSTRUÇÃO]
+
+Mensagem do aluno: ${content.trim()}`;
+      }
     }
 
     // Payload emitted to the frontend as an SSE event BEFORE the AI stream starts.
     // The frontend renders the ✅/❌ banner from this payload — never from AI text.
     let validationPayload: {
+      questionId: number;
       selected: string;
       correct: string;
       isCorrect: boolean;
@@ -861,15 +1060,39 @@ Mensagem do aluno: ${content.trim()}`;
           pointsEarned: isCorrect ? 10 : 0,
         });
 
-        // Award points for correct answer
+        // Award points atomically for correct answer
         if (isCorrect) {
           await db.update(usersTable)
-            .set({ points: user.points + 10 })
+            .set({ points: sql`${usersTable.points} + 10` })
             .where(eq(usersTable.id, user.id));
         }
 
-        // Capture for SSE emit (banner shown before AI text)
+        // Persist the student's selected answer onto the stored question card message (if present)
+        const matchingQuestionMsg = [...historyRows]
+          .reverse()
+          .find(
+            (m) =>
+              m.role === "question" &&
+              (m.metadata as { questionId?: number } | null)?.questionId === currentQ.id
+          );
+        if (matchingQuestionMsg) {
+          const prevMeta = (matchingQuestionMsg.metadata as Record<string, unknown>) ?? {};
+          await db
+            .update(messages)
+            .set({
+              metadata: {
+                ...prevMeta,
+                selectedKey: letter,
+                correctKey: currentQ.correctKey,
+                isCorrect,
+              },
+            })
+            .where(eq(messages.id, matchingQuestionMsg.id));
+        }
+
+        // Capture for SSE emit (updates interactive QuestionCard before AI text)
         validationPayload = {
+          questionId: currentQ.id,
           selected: letter,
           correct: currentQ.correctKey,
           isCorrect,
@@ -881,6 +1104,7 @@ Mensagem do aluno: ${content.trim()}`;
         if (!hasNextQuestion) {
           await saveMissionSession(String(user.id), conv.roomId, room.subject, updatedMissionData).catch(() => {});
           await db.update(conversations).set({ metadata: null }).where(eq(conversations.id, convId));
+          updatedMissionData = null;
         }
 
         req.log.info(
@@ -904,8 +1128,12 @@ COMO RESPONDER AGORA:
 - ${hasNextQuestion
     ? `Ao FINAL pergunte: "Vamos para a próxima questão? 😊"
 - NÃO exiba a próxima questão — aguarde a confirmação`
-    : `Esta foi a ÚLTIMA questão da missão de hoje! Desempenho já salvo no Histórico de Missões.
-Diga EXATAMENTE: "Parabéns! Você concluiu a missão de hoje. Seu desempenho foi registrado no Histórico de Missões. Consulte sua Dashboard para acompanhar sua evolução. Por hoje encerramos os estudos. Amanhã teremos uma nova missão." NÃO pergunte sobre próxima questão.`}
+    : `Esta foi a ÚLTIMA questão desta micro-missão (${newCorrectCount} de ${missionQuestions.length} acertos)! Desempenho salvo no Histórico de Missões.
+Parabenize pelo esforço, informe o resultado (${newCorrectCount}/${missionQuestions.length}) e ${
+      newCorrectCount / missionQuestions.length >= 0.6
+        ? "explique com entusiasmo que ele(a) concluiu bem esta etapa e que na próxima missão o nível vai avançar para um novo desafio!"
+        : "encoraje com carinho explicando que na próxima missão vamos praticar mais um pouco este mesmo nível base até fixar tudo com segurança!"
+    } Convide a clicar em **Iniciar Missão do Dia** quando quiser seguir para a próxima etapa. NÃO pergunte "Vamos para a próxima questão?".`}
 [FIM DA INSTRUÇÃO]
 
 Mensagem do aluno: ${content.trim()}`;
@@ -955,15 +1183,6 @@ Mensagem do aluno: ${content.trim()}`;
 
     const systemPrompt = basePrompt + missionSection;
 
-    // ── Load conversation history ───────────────────────────────────────────
-    const history = await db
-      .select()
-      .from(messages)
-      .where(eq(messages.conversationId, convId))
-      .orderBy(desc(messages.createdAt))
-      .limit(20);
-    history.reverse();
-
     // Save the raw (non-enriched) user message to DB for display
     await db.insert(messages).values({
       conversationId: convId,
@@ -971,10 +1190,23 @@ Mensagem do aluno: ${content.trim()}`;
       content: content.trim(),
     });
 
-    // ── Build OpenAI message array ──────────────────────────────────────────
+    // ── Build OpenAI message array (convert persisted question cards to assistant context)
+    const openAiHistory: OpenAI.Chat.ChatCompletionMessageParam[] = historyRows.slice(-20).map((m) => {
+      if (m.role === "user") return { role: "user", content: m.content };
+      if (m.role === "question") {
+        const meta = m.metadata as { questionIndex?: number; topic?: string; selectedKey?: string } | null;
+        const status = meta?.selectedKey ? ` (aluno respondeu ${meta.selectedKey})` : " (aguardando resposta)";
+        return {
+          role: "assistant",
+          content: `[Questão #${meta?.questionIndex ?? "?"} sobre ${meta?.topic ?? room.subject}${status}: ${m.content.slice(0, 180)}]`,
+        };
+      }
+      return { role: "assistant", content: m.content };
+    });
+
     const chatMessages: OpenAI.Chat.ChatCompletionMessageParam[] = [
       { role: "system", content: systemPrompt },
-      ...history.map(m => ({ role: m.role as "user" | "assistant", content: m.content })),
+      ...openAiHistory,
       // Use enrichedContent (with server validation) for the AI to process
       { role: "user", content: enrichedContent },
     ];
@@ -1019,7 +1251,39 @@ Mensagem do aluno: ${content.trim()}`;
       .values({ conversationId: convId, role: "assistant", content: fullResponse })
       .returning();
 
-    res.write(`data: ${JSON.stringify({ done: true, messageId: savedMsg.id })}\n\n`);
+    let questionMessageId: number | null = null;
+    if (questionToEmit) {
+      const [savedQuestionMsg] = await db
+        .insert(messages)
+        .values({
+          conversationId: convId,
+          role: "question",
+          content: questionToEmit.statement,
+          metadata: {
+            type: "question",
+            questionId: questionToEmit.id,
+            topic: questionToEmit.topic,
+            statement: questionToEmit.statement,
+            alternatives: questionToEmit.alternatives,
+            questionIndex: questionToEmit.questionIndex,
+            questionTotal: questionToEmit.questionTotal,
+          },
+        })
+        .returning();
+      questionMessageId = savedQuestionMsg?.id ?? null;
+    }
+
+    res.write(
+      `data: ${JSON.stringify({
+        done: true,
+        messageId: savedMsg.id,
+        questionMessageId,
+        waitingFirstQuestionConfirm: Boolean(updatedMissionData?.waitingFirstQuestionConfirm),
+        waitingNextConfirm: Boolean(updatedMissionData?.waitingNextConfirm),
+        missionStageLabel: updatedMissionData?.stageLabel ?? null,
+        missionEnded: Boolean(isEnd || (validationPayload && !updatedMissionData)),
+      })}\n\n`
+    );
     res.end();
   } catch (err) {
     req.log.error(err);
