@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, Redirect, useLocation } from "wouter";
-import { AuthenticateWithRedirectCallback, useClerk, useUser } from "@clerk/react";
+import { AuthenticateWithRedirectCallback, useUser } from "@clerk/react";
 import { useSignIn, useSignUp } from "@clerk/react/legacy";
 import { Eye, EyeOff, Loader2, ArrowLeft, CheckCircle2, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,35 +10,25 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-function useClerkCapabilities() {
-  const clerk = useClerk();
-  const env = (clerk as unknown as { __internal_environment?: any })?.__internal_environment;
-  const social = env?.userSettings?.social;
-  const attrs = env?.userSettings?.attributes;
-  return {
-    googleEnabled: Boolean(social?.oauth_google?.enabled),
-    usernameEnabled: Boolean(attrs?.username?.enabled),
-  };
-}
-
 function formatClerkError(err: unknown): string {
   const anyErr = err as { errors?: Array<{ code?: string; message?: string; longMessage?: string }> };
   const first = anyErr?.errors?.[0];
   if (!first) return "Não foi possível concluir. Tente novamente.";
+  const msg = (first.longMessage || first.message || "").toLowerCase();
+  if (msg.includes("oauth_google") || msg.includes("strategy") || first.code === "strategy_for_user_invalid") {
+    return "O login com Google ainda precisa ser ativado no painel do Clerk (Production -> SSO Connections -> Google).";
+  }
   switch (first.code) {
     case "form_identifier_exists":
-      return "Este e-mail ou nome de usuário já está em uso.";
+      return "Este e-mail já está cadastrado.";
     case "form_identifier_not_found":
-      return "Conta não encontrada. Verifique o e-mail ou nome de usuário.";
+      return "Conta não encontrada. Verifique seu e-mail.";
     case "form_password_incorrect":
       return "Senha incorreta. Tente novamente.";
     case "form_password_pwned":
       return "Esta senha é muito comum. Escolha uma senha mais segura com letras e números.";
     case "form_password_length_too_short":
       return "A senha precisa ter pelo menos 8 caracteres.";
-    case "form_username_invalid_character":
-    case "form_username_invalid_length":
-      return "Nome de usuário inválido. Use apenas letras, números ou _ (mínimo 4 caracteres).";
     case "form_code_incorrect":
       return "Código incorreto ou expirado. Verifique seu e-mail e tente novamente.";
     case "verification_expired":
@@ -104,12 +94,10 @@ export function SSOCallbackPage() {
 export function CustomSignUpPage() {
   const { isSignedIn, isLoaded: userLoaded } = useUser();
   const { isLoaded, signUp, setActive } = useSignUp();
-  const { googleEnabled, usernameEnabled } = useClerkCapabilities();
   const [, setLocation] = useLocation();
 
-  const [fullName, setFullName] = useState("");
-  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
+  const [confirmEmail, setConfirmEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
@@ -145,20 +133,15 @@ export function CustomSignUpPage() {
     setError(null);
     setInfo(null);
 
-    const cleanUsername = username.trim().toLowerCase().replace(/\s+/g, "");
     const cleanEmail = email.trim().toLowerCase();
-    const cleanName = fullName.trim();
+    const cleanConfirmEmail = confirmEmail.trim().toLowerCase();
 
-    if (!cleanUsername || cleanUsername.length < 4) {
-      setError("Escolha um nome de usuário com pelo menos 4 caracteres.");
-      return;
-    }
-    if (!/^[a-z0-9_.-]+$/.test(cleanUsername)) {
-      setError("Nome de usuário pode conter apenas letras, números, ponto, hífen ou _.");
-      return;
-    }
     if (!cleanEmail || !cleanEmail.includes("@")) {
       setError("Informe um e-mail válido.");
+      return;
+    }
+    if (cleanEmail !== cleanConfirmEmail) {
+      setError("Os e-mails digitados não coincidem.");
       return;
     }
     if (password.length < 8) {
@@ -166,28 +149,16 @@ export function CustomSignUpPage() {
       return;
     }
     if (password !== confirmPassword) {
-      setError("A confirmação de senha não confere.");
+      setError("As senhas digitadas não coincidem.");
       return;
     }
 
-    const nameParts = (cleanName || cleanUsername).split(/\s+/);
-    const firstName = nameParts[0] || cleanUsername;
-    const lastName = nameParts.slice(1).join(" ") || undefined;
-
     setLoading(true);
     try {
-      const payload: Record<string, unknown> = {
+      const result = await signUp.create({
         emailAddress: cleanEmail,
         password,
-        firstName,
-        ...(lastName ? { lastName } : {}),
-        unsafeMetadata: { username: cleanUsername },
-      };
-      if (usernameEnabled) {
-        payload.username = cleanUsername;
-      }
-
-      const result = await signUp.create(payload);
+      });
 
       if (result.status === "complete" && result.createdSessionId) {
         await setActive({ session: result.createdSessionId });
@@ -197,7 +168,7 @@ export function CustomSignUpPage() {
 
       await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
       setVerifying(true);
-      setInfo(`Enviamos um código de verificação para ${cleanEmail}.`);
+      setInfo(`Enviamos um código de confirmação para ${cleanEmail}.`);
     } catch (err) {
       setError(formatClerkError(err));
     } finally {
@@ -300,56 +271,27 @@ export function CustomSignUpPage() {
             </form>
           ) : (
             <>
-              {googleEnabled && (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full h-11 font-medium gap-2.5"
-                    onClick={handleGoogleSignUp}
-                    disabled={!isLoaded || loading}
-                  >
-                    <GoogleIcon />
-                    Continuar com Google
-                  </Button>
-                  <div className="relative">
-                    <div className="absolute inset-0 flex items-center">
-                      <span className="w-full border-t" />
-                    </div>
-                    <div className="relative flex justify-center text-xs uppercase">
-                      <span className="bg-card px-2 text-muted-foreground">ou preencha seus dados</span>
-                    </div>
-                  </div>
-                </>
-              )}
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full h-11 font-medium gap-2.5"
+                onClick={handleGoogleSignUp}
+                disabled={!isLoaded || loading}
+              >
+                <GoogleIcon />
+                Continuar com Google
+              </Button>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-card px-2 text-muted-foreground">ou crie com e-mail e senha</span>
+                </div>
+              </div>
 
               <form onSubmit={handleSubmit} className="space-y-3.5">
-                <div className="space-y-1.5">
-                  <Label htmlFor="signup-name">Nome completo</Label>
-                  <Input
-                    id="signup-name"
-                    type="text"
-                    placeholder="Ex.: Maria Silva"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="h-10"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="signup-username">Nome de usuário</Label>
-                  <Input
-                    id="signup-username"
-                    type="text"
-                    autoComplete="username"
-                    placeholder="Ex.: mariasilva"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="h-10"
-                    required
-                  />
-                </div>
-
                 <div className="space-y-1.5">
                   <Label htmlFor="signup-email">E-mail</Label>
                   <Input
@@ -365,7 +307,24 @@ export function CustomSignUpPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="signup-password">Senha</Label>
+                  <Label htmlFor="signup-confirm-email">Repetir e-mail</Label>
+                  <Input
+                    id="signup-confirm-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="Digite seu e-mail novamente"
+                    value={confirmEmail}
+                    onChange={(e) => setConfirmEmail(e.target.value)}
+                    className="h-10"
+                    required
+                  />
+                  {confirmEmail && email.trim().toLowerCase() !== confirmEmail.trim().toLowerCase() && (
+                    <p className="text-[11px] text-destructive">Os e-mails não coincidem.</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="signup-password">Criar senha</Label>
                   <div className="relative">
                     <Input
                       id="signup-password"
@@ -389,7 +348,7 @@ export function CustomSignUpPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="signup-confirm">Confirmar senha</Label>
+                  <Label htmlFor="signup-confirm">Repetir senha</Label>
                   <div className="relative">
                     <Input
                       id="signup-confirm"
@@ -440,7 +399,6 @@ export function CustomSignUpPage() {
 export function CustomSignInPage() {
   const { isSignedIn, isLoaded: userLoaded } = useUser();
   const { isLoaded, signIn, setActive } = useSignIn();
-  const { googleEnabled } = useClerkCapabilities();
   const [, setLocation] = useLocation();
 
   const [identifier, setIdentifier] = useState("");
@@ -628,7 +586,7 @@ export function CustomSignInPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="reset-confirm">Confirmar nova senha</Label>
+                <Label htmlFor="reset-confirm">Repetir nova senha</Label>
                 <Input
                   id="reset-confirm"
                   type="password"
@@ -646,36 +604,33 @@ export function CustomSignInPage() {
             </form>
           ) : (
             <>
-              {googleEnabled && (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full h-11 font-medium gap-2.5"
-                    onClick={handleGoogleSignIn}
-                    disabled={!isLoaded || loading}
-                  >
-                    <GoogleIcon />
-                    Continuar com Google
-                  </Button>
-                  <div className="relative">
-                    <div className="absolute inset-0 flex items-center">
-                      <span className="w-full border-t" />
-                    </div>
-                    <div className="relative flex justify-center text-xs uppercase">
-                      <span className="bg-card px-2 text-muted-foreground">ou entre com suas credenciais</span>
-                    </div>
-                  </div>
-                </>
-              )}
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full h-11 font-medium gap-2.5"
+                onClick={handleGoogleSignIn}
+                disabled={!isLoaded || loading}
+              >
+                <GoogleIcon />
+                Continuar com Google
+              </Button>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-card px-2 text-muted-foreground">ou entre com seu e-mail</span>
+                </div>
+              </div>
 
               <form onSubmit={handleLogin} className="space-y-3.5">
                 <div className="space-y-1.5">
-                  <Label htmlFor="signin-identifier">E-mail ou Nome de usuário</Label>
+                  <Label htmlFor="signin-identifier">E-mail</Label>
                   <Input
                     id="signin-identifier"
-                    type="text"
-                    autoComplete="username"
+                    type="email"
+                    autoComplete="email"
                     placeholder="seuemail@exemplo.com"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
