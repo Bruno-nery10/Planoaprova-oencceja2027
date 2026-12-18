@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ClerkProvider, SignIn, SignUp, Show, useClerk, useUser } from '@clerk/react';
+import { ClerkProvider, Show, useClerk, useUser } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { ptBR } from "@clerk/localizations";
@@ -12,6 +12,7 @@ import { PaywallModal } from "@/components/PaywallModal";
 import { onPaywall, emitPaywall, isPlanLimitError, type PaywallReason } from "@/lib/paywallBus";
 
 import Home from "./pages/Home";
+import { CustomSignInPage, CustomSignUpPage, SSOCallbackPage } from "./pages/AuthPages";
 import NotFound from "./pages/not-found";
 import DashboardLayout from "./layouts/DashboardLayout";
 import Dashboard from "./pages/Dashboard";
@@ -111,22 +112,6 @@ const clerkAppearance = {
     formFieldInput: "bg-background border-input text-foreground rounded-lg",
   },
 };
-
-function SignInPage() {
-  return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
-      <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
-    </div>
-  );
-}
-
-function SignUpPage() {
-  return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
-      <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
-    </div>
-  );
-}
 
 function HomeRedirect() {
   return (
@@ -377,8 +362,11 @@ function ClerkProviderWithRoutes() {
         <PaywallProvider>
         <Switch>
           <Route path="/" component={HomeRedirect} />
-          <Route path="/sign-in/*?" component={SignInPage} />
-          <Route path="/sign-up/*?" component={SignUpPage} />
+          <Route path="/sso-callback" component={SSOCallbackPage} />
+          <Route path="/sign-in/sso-callback" component={SSOCallbackPage} />
+          <Route path="/sign-up/sso-callback" component={SSOCallbackPage} />
+          <Route path="/sign-in/*?" component={CustomSignInPage} />
+          <Route path="/sign-up/*?" component={CustomSignUpPage} />
           
           <Route path="/onboarding">
             <ProtectedRoute component={Onboarding} />
