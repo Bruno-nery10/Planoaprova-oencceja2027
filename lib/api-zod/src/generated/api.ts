@@ -886,11 +886,49 @@ export const GetAdminDashboardResponse = zod.object({
   "revenueTotalCents": zod.number(),
   "revenueMonthCents": zod.number(),
   "revenueTodayCents": zod.number(),
+  "grossRevenueTotalCents": zod.number(),
+  "pendingPaymentsCount": zod.number(),
+  "pendingRevenueCents": zod.number(),
   "topCoupons": zod.array(zod.object({
   "code": zod.string(),
   "uses": zod.number(),
   "revenueCents": zod.number()
 }))
+})
+
+
+/**
+ * @summary List Pix/Wiapy payments with status and net amount after fee
+ */
+export const ListAdminPaymentsQueryParams = zod.object({
+  "status": zod.enum(['all', 'paid', 'pending', 'canceled']).optional()
+})
+
+export const ListAdminPaymentsResponse = zod.object({
+  "payments": zod.array(zod.object({
+  "id": zod.number(),
+  "userId": zod.number().nullish(),
+  "userName": zod.string().nullish(),
+  "email": zod.string().nullish(),
+  "planType": zod.string().nullish(),
+  "amountCents": zod.number(),
+  "feeCents": zod.number(),
+  "netAmountCents": zod.number(),
+  "couponCode": zod.string().nullish(),
+  "provider": zod.string(),
+  "externalId": zod.string().nullish(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "summary": zod.object({
+  "paidCount": zod.number(),
+  "pendingCount": zod.number(),
+  "canceledCount": zod.number(),
+  "grossTotalCents": zod.number(),
+  "feesTotalCents": zod.number(),
+  "netTotalCents": zod.number(),
+  "pendingAmountCents": zod.number()
+})
 })
 
 

@@ -18,7 +18,8 @@ import {
   paymentsTable,
   couponRedemptionsTable,
 } from "@workspace/db";
-import { eq, count, sql, and, or, lt, inArray } from "drizzle-orm";
+import { eq, count, sql, and, or, lt, inArray, desc } from "drizzle-orm";
+import { resolvePaymentAmounts } from "../utils/wiapyFees";
 import {
   AdminCreateQuestionBody,
   AdminCreateEssayThemeBody,
@@ -660,16 +661,70 @@ router.get("/admin/dashboard", async (req, res) => {
     : 0;
 
   const payments = await db
-    .select({ amountCents: paymentsTable.amountCents, createdAt: paymentsTable.createdAt })
+    .select({
+      amountCents: paymentsTable.amountCents,
+      feeCents: paymentsTable.feeCents,
+      netAmountCents: paymentsTable.netAmountCents,
+      status: paymentsTable.status,
+      createdAt: paymentsTable.createdAt,
+    })
     .from(paymentsTable);
 
-  const revenueTotalCents = payments.reduce((sum, p) => sum + p.amountCents, 0);
-  const revenueMonthCents = payments
+  const PAID_STATUS_SET = new Set([
+    "paid",
+    "approved",
+    "completed",
+    "aprovado",
+    "pago",
+    "confirmed",
+    "confirmado",
+    "purchase.approved",
+    "payment.approved",
+    "payment.paid",
+    "pix.paid",
+    "subscription.active",
+    "subscription.renewed",
+  ]);
+  const PENDING_STATUS_SET = new Set([
+    "pending",
+    "waiting_payment",
+    "waiting",
+    "created",
+    "open",
+    "unpaid",
+    "pix_generated",
+    "pix.created",
+    "pix_created",
+    "payment.pending",
+    "payment.created",
+    "charge.created",
+    "pendente",
+    "aguardando",
+    "aguardando_pagamento",
+    "gerado",
+    "em_aberto",
+    "analise",
+    "in_analysis",
+  ]);
+
+  const paidPayments = payments.filter((p) => PAID_STATUS_SET.has((p.status ?? "").toLowerCase()));
+  const pendingPayments = payments.filter((p) => PENDING_STATUS_SET.has((p.status ?? "").toLowerCase()));
+
+  const getNetCents = (p: { amountCents: number; feeCents: number; netAmountCents: number }) =>
+    p.netAmountCents > 0 || p.feeCents > 0
+      ? p.netAmountCents
+      : resolvePaymentAmounts(p.amountCents).netAmountCents;
+
+  const revenueTotalCents = paidPayments.reduce((sum, p) => sum + getNetCents(p), 0);
+  const revenueMonthCents = paidPayments
     .filter(p => new Date(p.createdAt).getTime() >= startOfMonth.getTime())
-    .reduce((sum, p) => sum + p.amountCents, 0);
-  const revenueTodayCents = payments
+    .reduce((sum, p) => sum + getNetCents(p), 0);
+  const revenueTodayCents = paidPayments
     .filter(p => new Date(p.createdAt).getTime() >= startOfToday.getTime())
-    .reduce((sum, p) => sum + p.amountCents, 0);
+    .reduce((sum, p) => sum + getNetCents(p), 0);
+  const grossRevenueTotalCents = paidPayments.reduce((sum, p) => sum + p.amountCents, 0);
+  const pendingPaymentsCount = pendingPayments.length;
+  const pendingRevenueCents = pendingPayments.reduce((sum, p) => sum + getNetCents(p), 0);
 
   const couponStats = await db
     .select({
@@ -698,7 +753,98 @@ router.get("/admin/dashboard", async (req, res) => {
     revenueTotalCents,
     revenueMonthCents,
     revenueTodayCents,
+    grossRevenueTotalCents,
+    pendingPaymentsCount,
+    pendingRevenueCents,
     topCoupons,
+  });
+});
+
+// GET /api/admin/payments — list payments with pending status and net values after Wiapy fee
+router.get("/admin/payments", async (req, res) => {
+  if (!await requireAdmin(req, res)) return;
+
+  const statusFilter = String(req.query["status"] ?? "all").toLowerCase();
+
+  const rows = await db
+    .select({
+      payment: paymentsTable,
+      userName: usersTable.name,
+    })
+    .from(paymentsTable)
+    .leftJoin(usersTable, eq(paymentsTable.userId, usersTable.id))
+    .orderBy(desc(paymentsTable.createdAt));
+
+  const PAID_SET = new Set([
+    "paid", "approved", "completed", "aprovado", "pago", "confirmed", "confirmado",
+    "purchase.approved", "payment.approved", "payment.paid", "pix.paid",
+    "subscription.active", "subscription.renewed",
+  ]);
+  const PENDING_SET = new Set([
+    "pending", "waiting_payment", "waiting", "created", "open", "unpaid",
+    "pix_generated", "pix.created", "pix_created", "payment.pending",
+    "payment.created", "charge.created", "pendente", "aguardando",
+    "aguardando_pagamento", "gerado", "em_aberto", "analise", "in_analysis",
+  ]);
+
+  const normalizeStatus = (raw: string): "paid" | "pending" | "canceled" => {
+    const s = (raw ?? "").toLowerCase();
+    if (PAID_SET.has(s)) return "paid";
+    if (PENDING_SET.has(s)) return "pending";
+    return "canceled";
+  };
+
+  const enriched = rows.map(({ payment, userName }) => {
+    const resolved =
+      payment.netAmountCents > 0 || payment.feeCents > 0
+        ? {
+            amountCents: payment.amountCents,
+            feeCents: payment.feeCents,
+            netAmountCents: payment.netAmountCents,
+          }
+        : resolvePaymentAmounts(payment.amountCents);
+    const normStatus = normalizeStatus(payment.status);
+    return {
+      id: payment.id,
+      userId: payment.userId,
+      userName: userName ?? null,
+      email: payment.email,
+      planType: payment.planType ?? (payment.amountCents > 0 && payment.amountCents <= 3290 ? "essential" : "premium"),
+      amountCents: resolved.amountCents,
+      feeCents: resolved.feeCents,
+      netAmountCents: resolved.netAmountCents,
+      couponCode: payment.couponCode,
+      provider: payment.provider,
+      externalId: payment.externalId,
+      status: normStatus,
+      createdAt: payment.createdAt,
+    };
+  });
+
+  const paidRows = enriched.filter((r) => r.status === "paid");
+  const pendingRows = enriched.filter((r) => r.status === "pending");
+  const canceledRows = enriched.filter((r) => r.status === "canceled");
+
+  const filtered =
+    statusFilter === "paid"
+      ? paidRows
+      : statusFilter === "pending"
+      ? pendingRows
+      : statusFilter === "canceled"
+      ? canceledRows
+      : enriched;
+
+  return res.json({
+    payments: filtered,
+    summary: {
+      paidCount: paidRows.length,
+      pendingCount: pendingRows.length,
+      canceledCount: canceledRows.length,
+      grossTotalCents: paidRows.reduce((s, r) => s + r.amountCents, 0),
+      feesTotalCents: paidRows.reduce((s, r) => s + r.feeCents, 0),
+      netTotalCents: paidRows.reduce((s, r) => s + r.netAmountCents, 0),
+      pendingAmountCents: pendingRows.reduce((s, r) => s + r.netAmountCents, 0),
+    },
   });
 });
 

@@ -737,7 +737,47 @@ export interface AdminDashboard {
   revenueTotalCents: number;
   revenueMonthCents: number;
   revenueTodayCents: number;
+  grossRevenueTotalCents: number;
+  pendingPaymentsCount: number;
+  pendingRevenueCents: number;
   topCoupons: TopCoupon[];
+}
+
+export interface AdminPaymentItem {
+  id: number;
+  /** @nullable */
+  userId?: number | null;
+  /** @nullable */
+  userName?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  planType?: string | null;
+  amountCents: number;
+  feeCents: number;
+  netAmountCents: number;
+  /** @nullable */
+  couponCode?: string | null;
+  provider: string;
+  /** @nullable */
+  externalId?: string | null;
+  status: string;
+  createdAt: string;
+}
+
+export interface AdminPaymentsSummary {
+  paidCount: number;
+  pendingCount: number;
+  canceledCount: number;
+  grossTotalCents: number;
+  feesTotalCents: number;
+  netTotalCents: number;
+  pendingAmountCents: number;
+}
+
+export interface AdminPaymentsResponse {
+  payments: AdminPaymentItem[];
+  summary: AdminPaymentsSummary;
 }
 
 export type WiapyWebhook200 = {
@@ -811,6 +851,20 @@ limit?: number;
 export type GetMissionHistory200 = {
   sessions: MissionSession[];
 };
+
+export type ListAdminPaymentsParams = {
+status?: ListAdminPaymentsStatus;
+};
+
+export type ListAdminPaymentsStatus = typeof ListAdminPaymentsStatus[keyof typeof ListAdminPaymentsStatus];
+
+
+export const ListAdminPaymentsStatus = {
+  all: 'all',
+  paid: 'paid',
+  pending: 'pending',
+  canceled: 'canceled',
+} as const;
 
 export type ListCoupons200 = {
   coupons: CouponWithStats[];

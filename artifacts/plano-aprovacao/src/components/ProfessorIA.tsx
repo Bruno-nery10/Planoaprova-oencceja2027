@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Send, ChevronDown, Loader2, GraduationCap, Volume2, Square, CheckCircle2, XCircle, Flag } from "lucide-react";
+import { Send, ChevronDown, Loader2, GraduationCap, Volume2, Square, CheckCircle2, XCircle, Flag, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useGetOrCreateAiConversation, getGetOrCreateAiConversationQueryKey } from "@workspace/api-client-react";
+import { useGetOrCreateAiConversation, getGetOrCreateAiConversationQueryKey, useGetMe } from "@workspace/api-client-react";
+import { emitPaywall } from "@/lib/paywallBus";
 
 // ─── Message types ─────────────────────────────────────────────────────────
 
@@ -132,13 +133,23 @@ function ValidationBubble({ msg }: { msg: ValidationMessage }) {
 
 function AudioButton({
   state,
+  locked = false,
   onPlay,
   onStop,
 }: {
   state: AudioState;
+  locked?: boolean;
   onPlay: () => void;
   onStop: () => void;
 }) {
+  if (locked) {
+    return (
+      <button onClick={onPlay} className="mt-2 flex items-center gap-1 text-[10px] font-medium text-amber-700 hover:text-amber-800 transition-colors">
+        <Lock className="w-3 h-3" />
+        <span>Ouvir (Completo VIP)</span>
+      </button>
+    );
+  }
   if (state === "loading") {
     return (
       <button className="mt-2 flex items-center gap-1 text-[10px] text-muted-foreground opacity-70 cursor-default" disabled>
@@ -181,11 +192,13 @@ function formatContent(text: string) {
 function MessageBubble({
   msg,
   audioState,
+  audioLocked = false,
   onPlayAudio,
   onStopAudio,
 }: {
   msg: ChatMessage;
   audioState?: AudioState;
+  audioLocked?: boolean;
   onPlayAudio?: () => void;
   onStopAudio?: () => void;
 }) {
@@ -210,7 +223,7 @@ function MessageBubble({
           <>
             <div className="space-y-0">{formatContent(msg.content)}</div>
             {onPlayAudio && onStopAudio && (
-              <AudioButton state={audioState ?? "idle"} onPlay={onPlayAudio} onStop={onStopAudio} />
+              <AudioButton state={audioState ?? "idle"} locked={audioLocked} onPlay={onPlayAudio} onStop={onStopAudio} />
             )}
           </>
         )}
@@ -283,6 +296,9 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
   const currentAudioMsgIdRef = useRef<number | null>(null);
   const audioAbortRef = useRef<AbortController | null>(null);
 
+  const { data: me } = useGetMe();
+  const hasAudio = me?.planType === "premium" || me?.planType === "legacy";
+
   const { data: conv, isLoading } = useGetOrCreateAiConversation(roomId, {
     query: {
       queryKey: getGetOrCreateAiConversationQueryKey(roomId),
@@ -328,6 +344,10 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
   }, []);
 
   const playAudio = useCallback(async (msgId: number) => {
+    if (!hasAudio) {
+      emitPaywall("limit");
+      return;
+    }
     stopAudio();
     setAudioStates(prev => ({ ...prev, [msgId]: "loading" }));
     currentAudioMsgIdRef.current = msgId;
@@ -340,7 +360,13 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
         signal: abort.signal,
       });
       if (audioAbortRef.current !== abort) return;
-      if (!res.ok) throw new Error("Erro ao gerar áudio");
+      if (!res.ok) {
+        if (res.status === 403) {
+          const errBody = await res.json().catch(() => null) as { code?: string } | null;
+          if (errBody?.code === "PLAN_LIMIT") emitPaywall("limit");
+        }
+        throw new Error("Erro ao gerar áudio");
+      }
       const blob = await res.blob();
       if (audioAbortRef.current !== abort) return;
       const url = URL.createObjectURL(blob);
@@ -362,7 +388,7 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
       setAudioStates(prev => ({ ...prev, [msgId]: "idle" }));
       if (currentAudioMsgIdRef.current === msgId) currentAudioMsgIdRef.current = null;
     }
-  }, [stopAudio]);
+  }, [stopAudio, hasAudio]);
 
   const sendMessage = useCallback(async (text: string) => {
     if (!conversationId || !text.trim() || streaming) return;
@@ -396,7 +422,17 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
         signal: abortRef.current.signal,
       });
 
-      if (!res.ok) throw new Error("Erro na resposta do servidor");
+      if (!res.ok) {
+        if (res.status === 403) {
+          const errBody = await res.json().catch(() => null) as { code?: string } | null;
+          if (errBody?.code === "PLAN_LIMIT") {
+            emitPaywall("limit");
+            setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
+            return;
+          }
+        }
+        throw new Error("Erro na resposta do servidor");
+      }
       if (!res.body) throw new Error("Sem stream");
 
       setIsTyping(false);
@@ -620,6 +656,7 @@ export default function ProfessorIA({ roomId, roomName, professorName }: Props) 
                   key={msg.id}
                   msg={msg}
                   audioState={msg.role === "assistant" ? (audioStates[msg.id] ?? "idle") : undefined}
+                  audioLocked={!hasAudio}
                   onPlayAudio={msg.role === "assistant" ? () => playAudio(msg.id) : undefined}
                   onStopAudio={msg.role === "assistant" ? stopAudio : undefined}
                 />

@@ -256,7 +256,7 @@ export function StudentDetailModal({
                 <UserMinus className="w-3.5 h-3.5 mr-1.5" /> Remover Plano
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={() => runAction("reset_trial", "Teste reiniciado (2 dias).")} disabled={action.isPending}>
+            <Button size="sm" variant="outline" onClick={() => runAction("reset_trial", "Teste reiniciado (5 dias).")} disabled={action.isPending}>
               <RotateCcw className="w-3.5 h-3.5 mr-1.5" /> Reiniciar Teste
             </Button>
             <Button size="sm" variant="outline" onClick={() => runAction("extend_trial", "Teste estendido (+7 dias).", 7)} disabled={action.isPending}>

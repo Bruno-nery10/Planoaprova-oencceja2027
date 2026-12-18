@@ -30,7 +30,7 @@ export default function Home() {
       return;
     }
     toast({
-      title: "Crie sua conta gratuita por 2 dias primeiro!",
+      title: "Crie sua conta gratuita por 5 dias primeiro!",
       description: "Dentro da plataforma você poderá ativar este plano assim que o checkout for conectado.",
     });
     setLocation("/sign-up");
@@ -68,7 +68,7 @@ export default function Home() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
             <Button size="lg" className="w-full sm:w-auto text-base sm:text-lg h-12 sm:h-14 px-8" asChild>
               <Link href="/sign-up">
-                Testar Grátis por 2 Dias <ChevronRight className="w-5 h-5 ml-2" />
+                Testar Grátis por 5 Dias <ChevronRight className="w-5 h-5 ml-2" />
               </Link>
             </Button>
             <Button size="lg" variant="outline" className="w-full sm:w-auto text-base sm:text-lg h-12 sm:h-14 px-8" asChild>
@@ -124,7 +124,7 @@ export default function Home() {
                 Escolha o plano ideal para a sua aprovação
               </h2>
               <p className="text-muted-foreground max-w-2xl mx-auto text-sm sm:text-base">
-                Comece grátis por 2 dias sem compromisso e continue no Essencial ou no Completo VIP para garantir sua vaga.
+                Comece grátis por 5 dias sem compromisso e continue no Essencial ou no Completo VIP para garantir sua vaga.
               </p>
             </div>
 

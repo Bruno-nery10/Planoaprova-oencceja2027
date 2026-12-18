@@ -24,12 +24,25 @@ export function AdminOverview() {
     <div className="space-y-6">
       <div>
         <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
-          <DollarSign className="w-4 h-4" /> Receita
+          <DollarSign className="w-4 h-4" /> Receita Líquida (após taxa Wiapy)
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <StatCard label="Receita total" value={formatCents(d?.revenueTotalCents)} icon={DollarSign} color="bg-green-100 text-green-600" />
-          <StatCard label="Receita no mês" value={formatCents(d?.revenueMonthCents)} icon={TrendingUp} color="bg-emerald-100 text-emerald-600" />
-          <StatCard label="Receita hoje" value={formatCents(d?.revenueTodayCents)} icon={Sparkles} color="bg-teal-100 text-teal-600" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <StatCard
+            label="Receita líquida total"
+            value={formatCents(d?.revenueTotalCents)}
+            icon={DollarSign}
+            color="bg-green-100 text-green-600"
+            sub={`Bruto pago: ${formatCents(d?.grossRevenueTotalCents)}`}
+          />
+          <StatCard label="Líquido no mês" value={formatCents(d?.revenueMonthCents)} icon={TrendingUp} color="bg-emerald-100 text-emerald-600" />
+          <StatCard label="Líquido hoje" value={formatCents(d?.revenueTodayCents)} icon={Sparkles} color="bg-teal-100 text-teal-600" />
+          <StatCard
+            label="Pix pendentes"
+            value={d?.pendingPaymentsCount ?? 0}
+            icon={DollarSign}
+            color="bg-amber-100 text-amber-700"
+            sub={`Aguardando: ${formatCents(d?.pendingRevenueCents)}`}
+          />
         </div>
       </div>
 
@@ -41,7 +54,7 @@ export function AdminOverview() {
           <StatCard label="Total" value={d?.totalUsers ?? 0} icon={Users} color="bg-primary/10 text-primary" sub={`Fundadores: ${d?.legacyUsers ?? 0}`} />
           <StatCard label="Completo VIP" value={d?.premiumUsers ?? 0} icon={Crown} color="bg-amber-100 text-amber-600" />
           <StatCard label="Essencial" value={d?.essentialUsers ?? 0} icon={Crown} color="bg-emerald-100 text-emerald-600" />
-          <StatCard label="Grátis (2d)" value={d?.freeUsers ?? 0} icon={Users} color="bg-secondary text-muted-foreground" />
+          <StatCard label="Grátis (5d)" value={d?.freeUsers ?? 0} icon={Users} color="bg-secondary text-muted-foreground" />
           <StatCard label="Conversão" value={`${d?.conversionRate ?? 0}%`} icon={TrendingUp} color="bg-blue-100 text-blue-600" sub="Pagos / (Grátis + Pagos)" />
           <StatCard label="Bloqueados" value={d?.blockedUsers ?? 0} icon={Ban} color="bg-rose-100 text-rose-600" />
           <StatCard label="Novos (7 dias)" value={d?.newThisWeek ?? 0} icon={UserPlus} color="bg-violet-100 text-violet-600" sub={`Hoje: ${d?.newToday ?? 0}`} />

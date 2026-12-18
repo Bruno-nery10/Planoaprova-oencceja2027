@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { emitPaywall } from "@/lib/paywallBus";
-import type { UserProfile } from "@workspace/api-client-react";
+import { getGetMeQueryKey, type UserProfile } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 
-const TWO_DAYS_MS = 48 * 60 * 60 * 1000;
+const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
 function formatParts(ms: number) {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -23,6 +24,7 @@ function formatParts(ms: number) {
 }
 
 export function TrialCountdownBanner({ me }: { me?: UserProfile }) {
+  const queryClient = useQueryClient();
   const [now, setNow] = useState(() => Date.now());
 
   const isFree = me?.planType === "free";
@@ -30,14 +32,21 @@ export function TrialCountdownBanner({ me }: { me?: UserProfile }) {
   const targetMs = expiresAtIso
     ? new Date(expiresAtIso).getTime()
     : me?.createdAt
-    ? new Date(me.createdAt).getTime() + TWO_DAYS_MS
+    ? new Date(me.createdAt).getTime() + FIVE_DAYS_MS
     : null;
 
   useEffect(() => {
     if (!isFree || !targetMs) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= targetMs) {
+        emitPaywall("trial");
+        void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+      }
+    }, 1000);
     return () => clearInterval(id);
-  }, [isFree, targetMs]);
+  }, [isFree, targetMs, queryClient]);
 
   if (!me || !isFree || !targetMs) return null;
 
@@ -83,7 +92,7 @@ export function TrialCountdownBanner({ me }: { me?: UserProfile }) {
               ) : (
                 <Clock className="w-3.5 h-3.5 mr-1 inline" />
               )}
-              {isExpired ? "Período de teste encerrado" : "Plano Gratuito · 2 dias de teste"}
+              {isExpired ? "Período de teste encerrado" : "Plano Gratuito · 5 dias de teste"}
             </Badge>
             <span className="text-xs text-muted-foreground">
               {isExpired

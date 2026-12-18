@@ -32,7 +32,7 @@ export function formatCents(cents: number | null | undefined) {
 
 export const PLAN_LABELS: Record<string, string> = {
   legacy: "Fundador",
-  free: "Grátis (2d)",
+  free: "Grátis (5d)",
   essential: "Essencial",
   premium: "Completo VIP",
 };

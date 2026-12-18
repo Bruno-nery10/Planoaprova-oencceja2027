@@ -20,5 +20,8 @@ export interface AdminDashboard {
   revenueTotalCents: number;
   revenueMonthCents: number;
   revenueTodayCents: number;
+  grossRevenueTotalCents: number;
+  pendingPaymentsCount: number;
+  pendingRevenueCents: number;
   topCoupons: TopCoupon[];
 }

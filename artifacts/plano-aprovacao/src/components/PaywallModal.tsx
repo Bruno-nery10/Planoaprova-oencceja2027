@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, X, Sparkles, Ticket, Loader2, Lock, Clock } from "lucide-react";
+import { Check, X, Sparkles, Ticket, Loader2, Lock, Clock, LogOut } from "lucide-react";
+import { useClerk } from "@clerk/react";
 import {
   Dialog,
   DialogContent,
@@ -18,12 +19,15 @@ import { PLANS, getWiapyCheckoutUrl } from "@/lib/plans";
 export function PaywallModal({
   open,
   reason,
+  locked = false,
   onClose,
 }: {
   open: boolean;
   reason: PaywallReason;
+  locked?: boolean;
   onClose: () => void;
 }) {
+  const { signOut } = useClerk();
   const queryClient = useQueryClient();
   const { data: me } = useGetMe();
   const redeemCoupon = useRedeemCoupon();
@@ -38,14 +42,14 @@ export function PaywallModal({
   const title = isExpiredSub
     ? "Sua assinatura mensal venceu"
     : reason === "trial"
-    ? "Seu acesso gratuito de 2 dias terminou"
+    ? "Seu acesso gratuito de 5 dias terminou"
     : "Escolha seu plano para continuar";
 
   const subtitle = isExpiredSub
-    ? "Renove seu plano para liberar seus estudos imediatamente."
+    ? "Renove seu plano para liberar seus estudos imediatamente após a confirmação do pagamento."
     : reason === "trial"
-    ? "Seu período gratuito acabou. Escolha entre o Plano Essencial ou Completo VIP para liberar o acesso."
-    : "Você atingiu o limite do plano atual. Escolha o plano ideal e continue estudando sem interrupções!";
+    ? "Seu período gratuito de 5 dias acabou. Escolha entre o Plano Essencial ou Completo VIP para liberar o acesso assim que o pagamento for confirmado."
+    : "Você atingiu o limite do plano atual. Escolha o plano ideal e desbloqueie seus estudos assim que o pagamento for confirmado!";
 
   function handleCheckout(planId: "essential" | "premium") {
     const url = getWiapyCheckoutUrl(planId, me?.email);
@@ -87,8 +91,12 @@ export function PaywallModal({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="w-[95vw] max-w-4xl max-h-[92dvh] overflow-y-auto p-0 gap-0 border-0 rounded-2xl">
+    <Dialog open={open} onOpenChange={(v) => { if (!v && !locked) onClose(); }}>
+      <DialogContent
+        className={`w-[95vw] max-w-4xl max-h-[92dvh] overflow-y-auto p-0 gap-0 border-0 rounded-2xl ${locked ? "[&>button]:hidden" : ""}`}
+        onEscapeKeyDown={(e) => { if (locked) e.preventDefault(); }}
+        onInteractOutside={(e) => { if (locked) e.preventDefault(); }}
+      >
         <div className="bg-gradient-to-br from-primary via-primary to-orange-500 px-5 sm:px-8 pt-6 pb-5 text-center text-white">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
             {reason === "trial" ? <Clock className="h-6 w-6 text-white" /> : <Lock className="h-6 w-6 text-white" />}
@@ -104,7 +112,7 @@ export function PaywallModal({
           {me?.email && (
             <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] text-white/95">
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>Use o e-mail <strong>{me.email}</strong> no checkout para liberação automática</span>
+              <span>Use o e-mail <strong>{me.email}</strong> no checkout — a liberação acontece após a confirmação do pagamento</span>
             </div>
           )}
         </div>
@@ -184,7 +192,7 @@ export function PaywallModal({
 
                   {isFree ? (
                     <Button variant="outline" size="sm" disabled className="w-full h-10 rounded-xl text-xs">
-                      {currentPlan === "free" ? "Período de 2 dias encerrado" : "Plano gratuito (2 dias)"}
+                      {currentPlan === "free" ? "Período de 5 dias encerrado" : "Plano gratuito (5 dias)"}
                     </Button>
                   ) : (
                     <Button
@@ -252,12 +260,22 @@ export function PaywallModal({
               </button>
             )}
 
-            <button
-              onClick={onClose}
-              className="w-full text-center text-xs text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Agora não
-            </button>
+            {locked ? (
+              <button
+                onClick={() => void signOut({ redirectUrl: "/" })}
+                className="flex w-full items-center justify-center gap-1.5 text-center text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sair desta conta
+              </button>
+            ) : (
+              <button
+                onClick={onClose}
+                className="w-full text-center text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Agora não
+              </button>
+            )}
           </div>
         </div>
       </DialogContent>

@@ -260,11 +260,18 @@ function ClerkQueryClientCacheInvalidator() {
 
 function PaywallProvider({ children }: { children: React.ReactNode }) {
   const { isSignedIn } = useUser();
-  const { data: me } = useGetMe({
-    query: { queryKey: getGetMeQueryKey(), enabled: !!isSignedIn },
-  });
+  const [location] = useLocation();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<PaywallReason>("limit");
+  const queryClient = useQueryClient();
+
+  const { data: me } = useGetMe({
+    query: {
+      queryKey: getGetMeQueryKey(),
+      enabled: !!isSignedIn,
+      refetchInterval: open ? 5000 : false,
+    },
+  });
 
   // Global PLAN_LIMIT errors (from any query/mutation)
   useEffect(() => {
@@ -274,39 +281,79 @@ function PaywallProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // Proactive trial-expiry popup driven by the server-computed trialStatus.
   const planType = me?.planType;
   const trialStatus = me?.trialStatus;
   const isLimited = trialStatus?.limited ?? false;
   const isExpired = trialStatus?.expired ?? false;
   const expiresAt = trialStatus?.expiresAt;
+  const isAdminRoute = location.startsWith("/admin");
+  const isLocked = Boolean(isSignedIn && isExpired && !me?.isAdmin && !isAdminRoute);
+
+  // Proactive trial-expiry popup driven by server-computed trialStatus + periodic guard.
   useEffect(() => {
-    if (!isLimited) return;
+    if (!isLimited || me?.isAdmin || isAdminRoute) return;
+    const triggerExpiry = () => {
+      emitPaywall("trial");
+      void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+    };
     if (isExpired) {
       emitPaywall("trial");
       return;
     }
     if (!expiresAt) return;
-    const remaining = new Date(expiresAt).getTime() - Date.now();
+    const targetMs = new Date(expiresAt).getTime();
+    const remaining = targetMs - Date.now();
     if (remaining <= 0) {
-      emitPaywall("trial");
+      triggerExpiry();
       return;
     }
-    const timer = setTimeout(() => emitPaywall("trial"), remaining);
-    return () => clearTimeout(timer);
-  }, [isLimited, isExpired, expiresAt]);
+    const timer = setTimeout(triggerExpiry, Math.min(remaining, 2_000_000_000));
+    const interval = setInterval(() => {
+      if (Date.now() >= targetMs) {
+        triggerExpiry();
+      }
+    }, 15_000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
+  }, [isLimited, isExpired, expiresAt, me?.isAdmin, isAdminRoute, queryClient]);
 
-  // Auto-close the paywall once the user is no longer limited
-  // (e.g. after the Wiapy webhook or coupon redeem upgrades them to premium and getMe refetches).
+  // Auto-close the paywall ONLY when the user upgrades or renews (not while an
+  // essential user hits a monthly/audio limit).
+  const prevPlanRef = useRef<string | undefined>(undefined);
+  const prevExpiredRef = useRef<boolean | undefined>(undefined);
   useEffect(() => {
-    if (planType && planType !== "free") setOpen(false);
-    else if (trialStatus && !trialStatus.limited) setOpen(false);
-  }, [planType, trialStatus]);
+    const prevPlan = prevPlanRef.current;
+    const prevExpired = prevExpiredRef.current;
+    prevPlanRef.current = planType;
+    prevExpiredRef.current = isExpired;
+
+    if (!planType) return;
+    if (planType === "legacy") {
+      setOpen(false);
+      return;
+    }
+    if (isExpired) return;
+
+    const upgraded =
+      (prevPlan === "free" && (planType === "essential" || planType === "premium")) ||
+      (prevPlan === "essential" && planType === "premium");
+    const renewed = prevExpired === true && !isExpired;
+    if (upgraded || renewed) {
+      setOpen(false);
+    }
+  }, [planType, isExpired]);
 
   return (
     <>
       {children}
-      <PaywallModal open={open} reason={reason} onClose={() => setOpen(false)} />
+      <PaywallModal
+        open={open || isLocked}
+        reason={isLocked ? "trial" : reason}
+        locked={isLocked}
+        onClose={() => { if (!isLocked) setOpen(false); }}
+      />
     </>
   );
 }

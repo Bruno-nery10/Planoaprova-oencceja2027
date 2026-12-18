@@ -26,6 +26,7 @@ import type {
   AdminAddUserResult,
   AdminBulkUserAction,
   AdminDashboard,
+  AdminPaymentsResponse,
   AdminQuestionInput,
   AdminStats,
   AdminUserAction,
@@ -54,6 +55,7 @@ import type {
   GetMissionHistoryParams,
   HealthStatus,
   LevelSelection,
+  ListAdminPaymentsParams,
   ListAdminUsersParams,
   ListCoupons200,
   ListRoomsParams,
@@ -3345,6 +3347,90 @@ export function useGetAdminDashboard<TData = Awaited<ReturnType<typeof getAdminD
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetAdminDashboardQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListAdminPaymentsUrl = (params?: ListAdminPaymentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/payments?${stringifiedParams}` : `/api/admin/payments`
+}
+
+/**
+ * @summary List Pix/Wiapy payments with status and net amount after fee
+ */
+export const listAdminPayments = async (params?: ListAdminPaymentsParams, options?: RequestInit): Promise<AdminPaymentsResponse> => {
+
+  return customFetch<AdminPaymentsResponse>(getListAdminPaymentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminPaymentsQueryKey = (params?: ListAdminPaymentsParams,) => {
+    return [
+    `/api/admin/payments`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAdminPaymentsQueryOptions = <TData = Awaited<ReturnType<typeof listAdminPayments>>, TError = ErrorType<unknown>>(params?: ListAdminPaymentsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminPayments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminPaymentsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminPayments>>> = ({ signal }) => listAdminPayments(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminPayments>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminPaymentsQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminPayments>>>
+export type ListAdminPaymentsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List Pix/Wiapy payments with status and net amount after fee
+ */
+
+export function useListAdminPayments<TData = Awaited<ReturnType<typeof listAdminPayments>>, TError = ErrorType<unknown>>(
+ params?: ListAdminPaymentsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminPayments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminPaymentsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

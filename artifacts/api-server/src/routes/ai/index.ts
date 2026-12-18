@@ -579,7 +579,7 @@ router.post("/ai/conversations/:id/messages", async (req, res): Promise<void> =>
     if (!conv || conv.userId !== String(user.id)) { res.status(404).json({ error: "Conversa não encontrada" }); return; }
 
     if (isTrialExpired(user)) {
-      res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Seu período gratuito de 2 dias terminou. Escolha um plano para continuar!" });
+      res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Seu período gratuito de 5 dias terminou. Escolha um plano para continuar!" });
       return;
     }
 

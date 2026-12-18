@@ -33,6 +33,7 @@ import { AddUserDialog } from "@/components/admin/AddUserDialog";
 import { KnowledgeManager } from "@/components/admin/KnowledgeManager";
 import { ProfessorsManager } from "@/components/admin/ProfessorsManager";
 import { QuestionsManager } from "@/components/admin/QuestionsManager";
+import { PaymentsManager } from "@/components/admin/PaymentsManager";
 
 const USER_FILTERS: { key: ListAdminUsersFilter; label: string }[] = [
   { key: "all", label: "Todos" },
@@ -232,6 +233,7 @@ export default function Admin() {
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="overview">Visão Geral</TabsTrigger>
           <TabsTrigger value="students">Alunos</TabsTrigger>
+          <TabsTrigger value="payments">Pagamentos</TabsTrigger>
           <TabsTrigger value="coupons">Cupons</TabsTrigger>
           <TabsTrigger value="knowledge">Base de Conhecimento</TabsTrigger>
           <TabsTrigger value="professors">Professores IA</TabsTrigger>
@@ -241,6 +243,10 @@ export default function Admin() {
 
         <TabsContent value="overview" className="mt-4">
           <AdminOverview />
+        </TabsContent>
+
+        <TabsContent value="payments" className="mt-4">
+          <PaymentsManager />
         </TabsContent>
 
         <TabsContent value="coupons" className="mt-4">

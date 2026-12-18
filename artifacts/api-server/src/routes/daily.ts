@@ -6,6 +6,7 @@ import { dailyChallengesTable, dailyChallengeCompletionsTable, usersTable, quest
 import { eq, and } from "drizzle-orm";
 import { AnswerDailyChallengeBody } from "@workspace/api-zod";
 import { computeUserStreaks, unlockStreakAchievements } from "../utils/streakUtils";
+import { isTrialExpired, PLAN_LIMIT_CODE } from "../utils/planLimits";
 
 const router = Router();
 
@@ -14,6 +15,10 @@ router.get("/daily-challenge", requireApiAuth, async (req, res) => {
   const clerkId = getAuth(req).userId!;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
+
+  if (isTrialExpired(user)) {
+    return res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Seu período gratuito de 5 dias terminou. Escolha um plano para continuar!" });
+  }
 
   const today = new Date().toISOString().split("T")[0];
   const [challenge] = await db.select().from(dailyChallengesTable).where(eq(dailyChallengesTable.date, today)).limit(1);
@@ -59,6 +64,10 @@ router.post("/daily-challenge/answer", requireApiAuth, async (req, res) => {
   const clerkId = getAuth(req).userId!;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId)).limit(1);
   if (!user) return res.status(404).json({ error: "User not found" });
+
+  if (isTrialExpired(user)) {
+    return res.status(403).json({ code: PLAN_LIMIT_CODE, error: "Seu período gratuito de 5 dias terminou. Escolha um plano para continuar!" });
+  }
 
   const today = new Date().toISOString().split("T")[0];
   const [challenge] = await db.select().from(dailyChallengesTable).where(eq(dailyChallengesTable.date, today)).limit(1);

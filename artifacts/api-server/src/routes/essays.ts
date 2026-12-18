@@ -388,7 +388,7 @@ router.post("/essays/:id/correct", requireApiAuth, async (req, res) => {
   if (isTrialExpired(user)) {
     return res.status(403).json({
       code: PLAN_LIMIT_CODE,
-      error: "Seu período gratuito de 2 dias terminou. Escolha um plano para continuar!",
+      error: "Seu período gratuito de 5 dias terminou. Escolha um plano para continuar!",
     });
   }
   if (user.planType === "free") {

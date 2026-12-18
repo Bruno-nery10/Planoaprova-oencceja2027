@@ -3,9 +3,9 @@ import { db, conversations, essaysTable, messages } from "@workspace/db";
 
 // ─── Trial & Plan Limits ──────────────────────────────────────────────────────
 // Plans:
-//   - "free": 2-day (48h) trial with tasting limits; gated with PLAN_LIMIT after expiry
-//   - "essential" (R$ 14,90/mês): unlimited rooms, questions, simulations; 30 AI msgs/month, 2 essays/month, no audio
-//   - "premium" (R$ 29,90/mês): unlimited everything (AI professors, audio TTS, essays, simulations)
+//   - "free": 5-day (120h) trial with tasting limits; gated with PLAN_LIMIT after expiry
+//   - "essential" (R$ 27,90/mês): unlimited rooms, questions, simulations; 30 AI msgs/month, 2 essays/month, no audio
+//   - "premium" (R$ 37,90/mês): unlimited everything (AI professors, audio TTS, essays, simulations)
 //   - "legacy": grandfathered lifetime unlimited
 
 export const TRIAL_LIMITS = {
@@ -13,7 +13,7 @@ export const TRIAL_LIMITS = {
   simulations: 5,
   aiInteractions: 20,
   essays: 1,
-  durationMs: 48 * 60 * 60 * 1000, // 2 dias
+  durationMs: 5 * 24 * 60 * 60 * 1000, // 5 dias
 } as const;
 
 export const ESSENTIAL_MONTHLY_LIMITS = {
@@ -60,7 +60,7 @@ export function hasAudioAccess(planType: string): boolean {
   return planType === "premium" || planType === "legacy";
 }
 
-/** The moment the 2-day free trial window closes. */
+/** The moment the 5-day free trial window closes. */
 export function trialExpiresAt(user: TrialUser): Date {
   const base = new Date(user.createdAt).getTime() + TRIAL_LIMITS.durationMs;
   const extended = user.trialExtendedUntil ? new Date(user.trialExtendedUntil).getTime() : 0;

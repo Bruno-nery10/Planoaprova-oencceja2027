@@ -819,6 +819,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/AdminDashboard"
 
+  /admin/payments:
+    get:
+      operationId: listAdminPayments
+      tags: [admin]
+      summary: List Pix/Wiapy payments with status and net amount after fee
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [all, paid, pending, canceled]
+      responses:
+        "200":
+          description: Payments list and summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPaymentsResponse"
+
   /admin/users/add:
     post:
       operationId: adminAddUser
@@ -2121,7 +2141,7 @@ components:
 
     AdminDashboard:
       type: object
-      required: [totalUsers, freeUsers, essentialUsers, premiumUsers, legacyUsers, blockedUsers, newToday, newThisWeek, conversionRate, revenueTotalCents, revenueMonthCents, revenueTodayCents, topCoupons]
+      required: [totalUsers, freeUsers, essentialUsers, premiumUsers, legacyUsers, blockedUsers, newToday, newThisWeek, conversionRate, revenueTotalCents, revenueMonthCents, revenueTodayCents, grossRevenueTotalCents, pendingPaymentsCount, pendingRevenueCents, topCoupons]
       properties:
         totalUsers:
           type: integer
@@ -2147,7 +2167,75 @@ components:
           type: integer
         revenueTodayCents:
           type: integer
+        grossRevenueTotalCents:
+          type: integer
+        pendingPaymentsCount:
+          type: integer
+        pendingRevenueCents:
+          type: integer
         topCoupons:
           type: array
           items:
             $ref: "#/components/schemas/TopCoupon"
+
+    AdminPaymentItem:
+      type: object
+      required: [id, amountCents, feeCents, netAmountCents, provider, status, createdAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: ["integer", "null"]
+        userName:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        planType:
+          type: ["string", "null"]
+        amountCents:
+          type: integer
+        feeCents:
+          type: integer
+        netAmountCents:
+          type: integer
+        couponCode:
+          type: ["string", "null"]
+        provider:
+          type: string
+        externalId:
+          type: ["string", "null"]
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminPaymentsSummary:
+      type: object
+      required: [paidCount, pendingCount, canceledCount, grossTotalCents, feesTotalCents, netTotalCents, pendingAmountCents]
+      properties:
+        paidCount:
+          type: integer
+        pendingCount:
+          type: integer
+        canceledCount:
+          type: integer
+        grossTotalCents:
+          type: integer
+        feesTotalCents:
+          type: integer
+        netTotalCents:
+          type: integer
+        pendingAmountCents:
+          type: integer
+
+    AdminPaymentsResponse:
+      type: object
+      required: [payments, summary]
+      properties:
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminPaymentItem"
+        summary:
+          $ref: "#/components/schemas/AdminPaymentsSummary"
